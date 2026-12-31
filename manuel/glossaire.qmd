@@ -1,0 +1,99 @@
+# Glossaire {#sec-glossaire}
+
+Les termes sont classés par ordre alphabétique. Le chapitre où la notion est présentée est indiqué entre parenthèses.
+
+Coefficient de détermination ($R^2$)
+: Proportion de la variation de $Y$ dans l'échantillon reproduite par le modèle : $R^2 = 1 - SSE/SST$. Il ne peut pas diminuer quand on ajoute un terme (chapitre 3).
+
+Coefficient de population ($\beta_k$)
+: Coefficient de la fonction vraie $f(X)$. Dans RegPoly, il est fixé par les curseurs du panneau **1. Modèle de la population**; $\beta_0 = 0$ (chapitre 2).
+
+Coefficient estimé ($b_k$)
+: Estimation de $\beta_k$ par les moindres carrés. Il varie d'un échantillon à l'autre (chapitre 3).
+
+Degré de la population
+: Plus haute puissance de $X$ dont le coefficient vrai est non nul. Propriété algébrique de $f(X)$, qui ne décrit pas à elle seule son apparence (chapitres 1 et 2).
+
+Degré du modèle ajusté
+: Plus haute puissance de $X$ incluse dans le modèle estimé. Il peut être inférieur, égal ou supérieur au degré de la population (chapitre 3).
+
+$\Delta F$ (test de variation de $F$)
+: Test de l'amélioration apportée par un terme supplémentaire à un modèle emboîté : $F = [(SSE_R - SSE_C)/(df_R - df_C)] / (SSE_C/df_C)$ (chapitre 3).
+
+$\Delta R^2$
+: Gain de $R^2$ associé à l'ajout d'un terme : $R^2_d - R^2_{d-1}$. Il mesure l'ampleur du gain, non sa signification (chapitre 3).
+
+Écart-type résiduel ($\hat\sigma$)
+: $\sqrt{SSE/(n-p-1)}$ : erreur typique d'ajustement, dans les unités de $Y$, et estimation de $\sigma$. Un modèle trop simple le gonfle (chapitre 3).
+
+Échantillon
+: Ensemble des $n$ observations $(X_i, Y_i)$ tirées de la population. Dans RegPoly, il est fixé par le panneau **2. Échantillon simulé** et la graine (chapitre 2).
+
+Erreur aléatoire ($\varepsilon$)
+: Écart entre une observation et la fonction vraie, de moyenne nulle et d'écart-type $\sigma$. Dans RegPoly, $\sigma = \text{erreur} \times \text{ET}(f(X))$ (chapitre 2).
+
+Étendue de $X$
+: Intervalle sur lequel les valeurs de $X$ sont observées. Elle détermine la portion de la fonction visible et la frontière entre interpolation et extrapolation (chapitres 2 et 5).
+
+Extrapolation
+: Prédiction pour une valeur de $X$ située hors de l'étendue des données d'ajustement. Elle suppose que la forme du modèle reste valide là où aucune donnée ne la vérifie (chapitre 5).
+
+Fonction vraie ($f(X)$)
+: Moyenne de $Y$ pour chaque valeur de $X$ dans la population : $E(Y \mid X) = f(X)$. Connue seulement dans une simulation (chapitre 2).
+
+Graine
+: Nombre qui initialise le générateur aléatoire. Une même graine reproduit le même échantillon et la même partition; la graine 0 en tire une au hasard, affichée par l'application (chapitre 2).
+
+Interpolation
+: Prédiction pour une valeur de $X$ située dans l'étendue des données d'ajustement (chapitre 5).
+
+Intervalle de confiance (IC)
+: Intervalle pour la **moyenne** de $Y$ en $x_0$ : $\widehat{Y}_0 \pm t \cdot \text{ET}(\widehat{Y}_0)$. Il se rétrécit quand $n$ augmente (chapitre 5).
+
+Intervalle de prédiction (IP)
+: Intervalle pour une **nouvelle observation** de $Y$ en $x_0$ : $\widehat{Y}_0 \pm t\sqrt{\text{ET}(\widehat{Y}_0)^2 + \hat\sigma^2}$. Toujours plus large que l'IC, il ne descend jamais sous $\pm 1{,}96\,\sigma$ environ (chapitre 5).
+
+LOWESS
+: Méthode de lissage local utilisée pour tracer la courbe orange des graphiques de résidus et, en option, une courbe de tendance sur le graphique principal (chapitre 4).
+
+Moindres carrés
+: Méthode d'estimation qui choisit les coefficients minimisant la somme des carrés des résidus (chapitre 3).
+
+Parcimonie
+: Principe consistant à préférer le modèle le plus simple parmi ceux qui représentent la structure et généralisent de façon comparable (chapitre 4).
+
+Partition entraînement / validation
+: Répartition aléatoire des observations : 80 % servent à estimer le modèle, 20 % à l'évaluer. Dans RegPoly, elle dépend seulement de la graine et de $n$ (chapitres 2 et 4).
+
+Pente locale
+: Dérivée de $f(X)$ en un point : $\beta_1 + 2\beta_2X + 3\beta_3X^2 + \cdots$. En régression polynomiale, l'effet de $X$ dépend de l'endroit où on le mesure (chapitre 1).
+
+Population
+: Mécanisme qui génère les données : la fonction vraie $f(X)$ et l'écart-type $\sigma$ de l'erreur (chapitre 2).
+
+$R^2$ ajusté
+: Version du $R^2$ pénalisée pour le nombre de prédicteurs $p$ : $1 - (1 - R^2)(n-1)/(n-p-1)$. Il peut diminuer quand un terme apporte trop peu (chapitre 3).
+
+$R^2$ de validation
+: $R^2$ calculé sur des observations réservées, en comparant les erreurs du modèle à celles de la moyenne d'entraînement. Il est négatif quand le modèle prédit moins bien que cette moyenne (chapitre 4).
+
+$R^2$ de validation croisée ($R^2_{\text{VC}}$)
+: $R^2$ calculé à partir de prédictions faites, pour chaque observation, par un modèle estimé sans elle (chapitre 4).
+
+Résidu ($e_i$)
+: $Y_i - \widehat{Y}_i$ : ce que le modèle n'explique pas pour l'observation $i$. Une structure systématique des résidus signale une composante manquante (chapitre 4).
+
+RMSE
+: Racine de l'erreur quadratique moyenne, $\sqrt{\frac{1}{n}\sum (Y_i - \widehat{Y}_i)^2}$. RegPoly la calcule sur les observations de validation ou en validation croisée, pour la comparer à $\sigma$ (chapitre 4).
+
+Sous-ajustement
+: Situation d'un modèle trop rigide pour représenter la structure de la population. Il laisse une structure dans les résidus (chapitre 4).
+
+Surajustement (surapprentissage)
+: Situation d'un modèle assez flexible pour s'adapter aux fluctuations aléatoires de l'échantillon. Il s'ajuste bien aux données d'entraînement, moins bien à de nouvelles données (chapitre 4).
+
+$SSE$, $SST$
+: Somme des carrés des résidus, $\sum (Y_i - \widehat{Y}_i)^2$, et somme totale des carrés, $\sum (Y_i - \bar{Y})^2$ (chapitre 3).
+
+Validation croisée à $k$ plis
+: Répartition des observations en $k$ groupes; chaque groupe est prédit par un modèle estimé sur les $k-1$ autres. RegPoly utilise $k = 10$ (chapitre 4).

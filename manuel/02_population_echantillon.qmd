@@ -1,0 +1,209 @@
+# Construire la population et observer un échantillon {#sec-population}
+
+```{r}
+#| include: false
+source("_common.R")
+b4 <- coefs_population(2, 0.3, -0.5)                    # population du laboratoire 4
+r2_pop <- function(e) 1 / (1 + e^2)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de distinguer la fonction systématique $f(X)$ et l'erreur aléatoire $\varepsilon$;
+- d'expliquer comment RegPoly fixe l'écart-type de l'erreur, et ce que cela implique pour le $R^2$;
+- de prévoir l'effet du bruit, de la taille d'échantillon et de l'étendue de $X$ sur ce que l'on peut voir de la population;
+- d'utiliser la graine pour comparer des modèles sur les mêmes données;
+- de distinguer population, échantillon et modèle ajusté.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La population fixe ce qui est **vrai**; l'échantillon fixe ce qui est **visible**. Le bruit, la taille de l'échantillon et l'étendue de $X$ ne changent pas la relation de population, mais ils déterminent la quantité d'information disponible pour la retrouver.
+:::
+
+## Partir d'une relation connue
+
+L'un des principaux avantages d'une simulation est que la relation de population est connue. Dans RegPoly, elle est définie avant même que les observations soient générées. Cette situation diffère fondamentalement d'une analyse de données réelles, où l'on observe un échantillon et où l'on cherche précisément à découvrir la forme de la relation qui a pu le produire.
+
+Le modèle de population s'écrit
+
+$$
+Y = f(X) + \varepsilon, \qquad f(X)=\beta_1X+\beta_2X^2+\cdots+\beta_dX^d.
+$$
+
+Il contient deux composantes. La **fonction systématique** $f(X)$ représente la moyenne de $Y$ pour chaque valeur de $X$ (dans RegPoly, la constante $\beta_0$ est nulle). L'**erreur aléatoire** $\varepsilon$, de moyenne nulle, fait en sorte que les observations individuelles ne se trouvent pas exactement sur cette fonction. RegPoly contrôle séparément ces deux composantes : le panneau **1. Modèle de la population** définit $f(X)$, et le panneau **2. Échantillon simulé** détermine les conditions dans lesquelles elle est observée.
+
+## Définir et façonner la relation de population
+
+Le premier choix porte sur le **degré de la vraie relation**, de 1 à 5. Choisir un degré ne signifie pas que toutes les caractéristiques permises par ce degré apparaîtront de façon marquée : un modèle de degré 3 dont le coefficient cubique est presque nul ressemble fortement à un modèle quadratique, et sur une étendue limitée de $X$, une partie d'une courbe complexe peut paraître presque linéaire. Le degré est une propriété **algébrique** de la fonction, non une description suffisante de son apparence.
+
+Une fois le degré choisi, les curseurs règlent les coefficients $\beta_1$ à $\beta_d$, entre $-1$ et $1$ par pas de 0,01. Leur combinaison détermine la forme de la relation. La formule de $f(X)$ s'affiche sous les curseurs, et la **vraie fonction** apparaît en tirets sur le graphique de l'onglet **Application**.
+
+Essayez de modifier un coefficient à la fois en conservant les autres. Avec un modèle quadratique, faites varier $\beta_2$ de valeurs négatives à des valeurs positives; avec un modèle cubique, modifiez ensuite $\beta_3$. Observez non seulement l'importance de la courbure, mais aussi les changements de direction sur l'étendue de $X$ retenue. Le degré indique la complexité que la fonction **peut** présenter; les coefficients déterminent celle qu'elle présente **effectivement**.
+
+## Ajouter l'erreur aléatoire
+
+Si les observations se trouvaient exactement sur la fonction de population, reconnaître le degré approprié serait facile. Les données réelles comportent toutefois une variabilité que $X$ n'explique pas : $Y_i=f(X_i)+\varepsilon_i$.
+
+### Comment RegPoly fixe l'écart-type de l'erreur
+
+Dans RegPoly, les valeurs de $X$ sont tirées uniformément sur l'étendue choisie, et l'erreur suit une loi normale $N(0, \sigma^2)$. Le curseur **Erreur aléatoire** ne donne pas $\sigma$ directement : il donne une erreur **relative** à l'amplitude du signal,
+
+$$
+\sigma = \text{erreur} \times \text{ET}\big(f(X)\big),
+$$
+
+où $\text{ET}(f(X))$ est l'écart-type de la fonction vraie quand $X$ parcourt uniformément son étendue. Pour le fil rouge, cet écart-type vaut `r nb(et_signal(FR$b, -3, 3))`; avec une erreur de 0,30, on obtient $\sigma = `r nbm(FR$sigma)`$. L'application affiche cette valeur sous le curseur (@fig-app-echantillon).
+
+Ce choix a une conséquence simple et utile. La part de la variance de $Y$ qui provient de $f(X)$ est
+
+$$
+\frac{\operatorname{Var}(f(X))}{\operatorname{Var}(f(X)) + \sigma^2} = \frac{1}{1 + \text{erreur}^2}.
+$$
+
+C'est, à peu près, le $R^2$ qu'obtiendrait le **vrai** modèle dans un très grand échantillon : il ne dépend que du curseur d'erreur, quels que soient le degré et les coefficients (@tbl-r2-pop). Pour le fil rouge, $1/(1 + 0{,}3^2) = `r nbm(r2_pop(0.3))`$; le modèle quadratique ajusté obtient effectivement $R^2 = `r nbm(fr_cmp$R2[2])`$.
+
+```{r}
+#| label: tbl-r2-pop
+#| tbl-cap: "Erreur relative et R² du vrai modèle dans la population"
+e <- c(0.10, 0.20, 0.30, 0.50, 0.80, 1.00)
+knitr::kable(data.frame(`Erreur aléatoire` = nb(e, 2), `R² de la population` = nb(r2_pop(e)), check.names = FALSE), align = "rr")
+```
+
+Lorsque l'erreur augmente, le nuage devient plus dispersé autour de la vraie fonction (@fig-bruit). La structure demeure dans la population, mais elle devient plus difficile à reconnaître dans un échantillon particulier : une courbure réelle peut sembler faible, et des particularités dues au hasard peuvent sembler importantes. Il faut éviter de confondre **absence de structure dans la population** et **difficulté à voir cette structure dans un échantillon bruité**.
+
+```{r}
+#| label: fig-bruit
+#| fig-cap: "La même population (f(X) = 0,3X − 0,5X², laboratoire 4) et la même graine, avec trois niveaux d'erreur. La vraie fonction (tirets) ne change pas; sa visibilité, si."
+#| fig-height: 3.4
+d <- do.call(rbind, lapply(c(0.1, 0.4, 0.8), function(e) { g <- generer_donnees(150, b4, e, -3, 3, 4404)
+  cbind(g, panneau = paste0("erreur ", virgule(e), " (σ = ", virgule(round(attr(g, "sigma"), 2)), ")")) }))
+xs <- seq(-3, 3, length.out = 200)
+ggplot(d, aes(x1, y)) + geom_point(colour = "#3498db", size = 1, alpha = 0.7) +
+  geom_line(data = data.frame(x1 = xs, y = vraie_fonction(xs, b4)), linetype = 2, colour = "grey20", linewidth = 0.9) +
+  facet_wrap(~panneau) + scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Y")
+```
+
+## L'étendue de X fait partie du problème
+
+Une même fonction polynomiale peut sembler très différente selon la portion de l'axe des $X$ observée (@fig-etendue). Sur une petite étendue près du centre, une parabole peut paraître presque droite; sur une grande étendue, sa courbure est évidente. L'information disponible pour reconnaître une forme dépend donc des valeurs de $X$ effectivement observées.
+
+```{r}
+#| label: fig-etendue
+#| fig-cap: "La même population observée sur trois étendues de X, avec le même écart-type d'erreur σ = 0,43 (n = 150, graine 4404). Sur [−1 ; 1], la courbure se perd dans le bruit; sur [−3 ; 3], elle est évidente."
+#| fig-height: 3.4
+s_fixe <- 0.3 * et_signal(b4, -3, 3)
+lib <- function(a) paste0("X ∈ [−", a, " ; ", a, "]")
+ech <- lapply(1:3, function(a) generer_donnees(150, b4, s_fixe / et_signal(b4, -a, a), -a, a, 4404))
+d <- do.call(rbind, lapply(1:3, function(a) cbind(ech[[a]], panneau = lib(a))))
+cour <- do.call(rbind, lapply(1:3, function(a) { xx <- seq(-a, a, length.out = 100); data.frame(x1 = xx, y = vraie_fonction(xx, b4), panneau = lib(a)) }))
+ggplot(d, aes(x1, y)) + geom_point(colour = "#3498db", size = 1, alpha = 0.7) +
+  geom_line(data = cour, linetype = 2, colour = "grey20", linewidth = 0.9) +
+  facet_wrap(~panneau, scales = "free_x") + scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Y")
+r2e <- sapply(ech, function(g) sapply(1:2, function(k) summary(ajuster(g, k))$r.squared))
+```
+
+Avec le même bruit, la droite et la parabole obtiennent respectivement $R^2 = `r nbm(r2e[1, 1])`$ et $`r nbm(r2e[2, 1])`$ sur $[-1 ; 1]$, contre $`r nbm(r2e[1, 3])`$ et $`r nbm(r2e[2, 3])`$ sur $[-3 ; 3]$. Sur l'étendue étroite, le gain de la parabole reste modeste et la courbure se devine à peine dans le nuage : la fonction y varie trop peu pour que sa forme se distingue clairement du bruit.
+
+Le contrôle **Étendue de X** ne sert donc pas seulement à modifier l'apparence du graphique : il détermine la région de la fonction qui peut être observée. Attention toutefois à une particularité de RegPoly : l'erreur y étant **relative**, réduire l'étendue réduit aussi $\sigma$ (l'écart-type de $f(X)$ diminue). L'application maintient ainsi le rapport signal/bruit constant, et la courbure reste visible même sur $[-1 ; 1]$. La @fig-etendue fixe au contraire $\sigma$, comme dans une étude réelle où la précision de la mesure ne dépend pas des valeurs de $X$ retenues. Cette idée reviendra au chapitre 5 : à l'intérieur de l'étendue observée, le modèle **interpole**; à l'extérieur, il **extrapole** une forme dont le comportement peut devenir extrême.
+
+## La taille de l'échantillon
+
+Avec un petit échantillon, le hasard joue un rôle important : certaines régions de $X$ sont peu représentées, et quelques observations peuvent influencer fortement la courbe ajustée. Quand la taille augmente, le nuage décrit plus clairement la structure moyenne, et les estimations deviennent plus stables d'un échantillon à l'autre (@fig-taille).
+
+```{r}
+#| label: fig-taille
+#| fig-cap: "Huit échantillons (graines 4404 à 4411, erreur 0,60) de la même population, chacun ajusté par un modèle quadratique. Avec n = 30, les courbes ajustées varient beaucoup; avec n = 500, elles se superposent presque à la vraie fonction (tirets)."
+#| fig-height: 3.4
+xs <- seq(-3, 3, length.out = 150)
+d <- do.call(rbind, lapply(c(30, 500), function(n) do.call(rbind, lapply(4404:4411, function(g) {
+  dd <- generer_donnees(n, b4, 0.6, -3, 3, g); data.frame(x = xs, y = predict(ajuster(dd, 2), newdata = data.frame(x1 = xs)), g = g, n = paste0("n = ", n)) }))))
+d$n <- factor(d$n, levels = c("n = 30", "n = 500"))
+ggplot(d, aes(x, y, group = g)) + geom_line(colour = ROUGE, alpha = 0.55) +
+  geom_line(data = data.frame(x = xs, y = vraie_fonction(xs, b4)), aes(x, y), inherit.aes = FALSE, linetype = 2, colour = "grey10", linewidth = 1) +
+  facet_wrap(~n) + scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Courbe ajustée")
+```
+
+Un grand échantillon ne garantit pas pour autant le choix d'un bon modèle. Un modèle mal spécifié reste mal spécifié même avec beaucoup d'observations. Une grande taille peut au contraire rendre statistiquement détectable une amélioration minuscule : une valeur $p$ ne remplace jamais l'examen de l'importance et de la forme de l'effet.
+
+## Pourquoi utiliser une graine?
+
+Chaque simulation repose sur des tirages aléatoires. Deux échantillons successifs de la même population ne sont généralement pas identiques. Si l'on change à la fois de modèle et d'échantillon, on ne sait plus si une différence vient du degré du modèle ou du nouveau tirage.
+
+La **graine** contrôle ce problème : une graine fixe reproduit exactement le même tirage, donc le même échantillon. Dans RegPoly :
+
+- une graine **positive** reproduit toujours le même échantillon pour les mêmes réglages de population et d'échantillon;
+- la graine **0** demande un tirage au hasard; l'application choisit alors une graine, l'**affiche**, et la conserve jusqu'au prochain clic sur **Nouvel échantillon**. On peut ainsi retrouver plus tard un échantillon intéressant;
+- modifier le degré ajusté, l'affichage ou la case **Validation** ne change **jamais** les données;
+- la partition entraînement / validation (20 % des observations réservées) dépend seulement de la graine et de $n$ : elle reste la même tant que ces deux réglages ne changent pas.
+
+Dans les laboratoires guidés, une graine est toujours indiquée afin que les observations obtenues soient identiques d'une étape à l'autre, et identiques à celles du manuel.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Le panneau latéral (@fig-app-barre) comprend trois sections repliables. **1. Modèle de la population** : degré et coefficients, avec la formule de $f(X)$. **2. Échantillon simulé** : taille, étendue de $X$, erreur relative (avec la valeur de $\sigma$), graine, **Nouvel échantillon**, **Réinit.** (valeurs par défaut) et **Sauver** (téléchargement des données en CSV, avec la vraie valeur $f(X)$ et la partition). **3. Modèle ajusté** : degré du modèle estimé et options d'affichage.
+:::
+
+::: {layout-ncol="2"}
+![Le panneau latéral avec le scénario du fil rouge](images/app-barre.png){#fig-app-barre}
+
+![La formule de f(X) et le panneau de l'échantillon, avec la valeur de σ](images/app-population.png){#fig-app-echantillon}
+:::
+
+## Population, échantillon et modèle : trois niveaux distincts
+
+Une source fréquente de confusion consiste à mélanger ce qui appartient à la population, à l'échantillon et au modèle estimé. RegPoly sépare volontairement ces trois niveaux.
+
+| Niveau | Ce qu'il contient | Dans RegPoly | Avec des données réelles |
+|:--|:--|:--|:--|
+| Population | la fonction vraie $f(X)$ et $\sigma$ | panneau 1 et erreur | inconnue |
+| Échantillon | $n$ observations $(X_i, Y_i)$ | panneau 2 et graine | observé |
+| Modèle ajusté | la courbe estimée $\widehat{Y}$ | panneau 3 | choisi par l'analyste |
+
+: Trois niveaux à ne pas confondre {#tbl-niveaux}
+
+Même lorsque le degré ajusté est identique au degré de la population, la courbe estimée ne coïncide pas exactement avec la vraie fonction : les coefficients sont estimés à partir d'un échantillon particulier. Pour le fil rouge, le modèle quadratique estime $b_1 = `r nbm(coef(fr_m2)[2])`$ et $b_2 = `r nbm(coef(fr_m2)[3])`$, pour des valeurs vraies de 0,4 et 0,6. Inversement, un modèle de degré incorrect peut sembler convaincant dans un échantillon donné. C'est pourquoi l'analyse ne doit pas reposer sur un seul indicateur.
+
+## Laboratoire
+
+1. **(Calcul)** Avec une erreur relative de 0,5, quel $R^2$ le vrai modèle obtiendrait-il dans un très grand échantillon? Et avec 0,8?
+2. **(App)** Chargez le laboratoire 2, ajustez un modèle quadratique, puis portez $n$ à 1 000. Le $R^2$ se rapproche-t-il de `r nb(r2_pop(0.3))`?
+3. **(App)** Mettez la graine à 0. Notez la graine utilisée affichée, cochez puis décochez **Validation**. L'échantillon a-t-il changé? Cliquez ensuite sur **Nouvel échantillon**.
+4. **(App)** Chargez le laboratoire 4, puis réduisez l'étendue de $X$ à $[-1 ; 1]$. Comment évolue la valeur de $\sigma$ affichée sous le curseur d'erreur? Pourquoi la courbure reste-t-elle visible, contrairement à la @fig-etendue?
+5. **(App)** Gardez la même population et la même graine, mais passez de $n = 30$ à $n = 500$ avec un modèle quadratique. Comment évoluent les erreurs types des coefficients?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+```{r}
+#| include: false
+g1000 <- generer_donnees(1000, FR$b, 0.3, -3, 3, 2202)
+```
+1. $1/(1 + 0{,}25) = 0{,}80$ et $1/(1 + 0{,}64) \approx 0{,}61$.
+2. Oui : avec 1 000 observations (graine 2202), le modèle quadratique obtient $R^2 = `r nbm(summary(ajuster(g1000, 2))$r.squared)`$, très proche de la valeur théorique.
+3. Non : la bascule de la validation ne change jamais les données. **Nouvel échantillon** tire une nouvelle graine, affichée à son tour.
+4. $\sigma$ passe de `r nb(0.1 * et_signal(b4, -3, 3))` à `r nb(0.1 * et_signal(b4, -1, 1))` : l'erreur étant relative à l'écart-type de $f(X)$, elle diminue avec l'étendue, et le rapport signal/bruit reste le même. Dans la figure, $\sigma$ est fixe : sur $[-1 ; 1]$, le terme $-0{,}5X^2$ ne varie qu'entre $-0{,}5$ et $0$, une amplitude comparable au bruit.
+5. Elles diminuent nettement, à peu près comme $1/\sqrt{n}$ : environ quatre fois plus petites pour une taille seize fois plus grande.
+:::
+
+::: {.callout-important title="À retenir"}
+- Population : $f(X)$ et $\sigma$. Échantillon : $n$ observations bruitées. Modèle : la courbe estimée.
+- Dans RegPoly, $\sigma = \text{erreur} \times \text{ET}(f(X))$ : le $R^2$ du vrai modèle vaut environ $1/(1+\text{erreur}^2)$.
+- Le bruit, une petite taille ou une étendue étroite rendent une structure réelle plus difficile à voir; ils ne la suppriment pas.
+- Une graine fixe garantit que les modèles sont comparés sur les mêmes données; la partition de validation dépend seulement de la graine et de $n$.
+:::
+
+## Quiz
+
+1. Augmenter l'erreur aléatoire modifie :
+   a) la fonction de population; b) la visibilité de la fonction dans l'échantillon.
+2. Avec une erreur relative de 0,30, le $R^2$ du vrai modèle est voisin de :
+   a) 0,70; b) 0,92; c) 0,30.
+3. Avec la graine 0, cocher **Validation** :
+   a) tire un nouvel échantillon; b) réserve 20 % des observations du même échantillon.
+4. Une petite étendue de $X$ :
+   a) rend la courbure plus facile à voir; b) peut masquer une courbure réelle.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **b.** $1/(1 + 0{,}09) \approx 0{,}917$.
+3. **b.**
+4. **b.**
+:::

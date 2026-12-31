@@ -1,0 +1,75 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/RegPoly/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
+  title: "Régression polynomiale"
+  subtitle: "Manuel d’accompagnement de l’application RegPoly"
+  author: "Daniel Coulombe"
+  date: "2026-10-29"
+  date-format: "MMMM YYYY"
+  cover-image: images/cover.png
+  downloads: [pdf, epub]
+  chapters:
+    - index.qmd
+    - 01_regression_polynomiale.qmd
+    - 02_population_echantillon.qmd
+    - 03_ajuster_comparer_modeles.qmd
+    - 04_sous_ajustement_generalisation.qmd
+    - 05_prediction_extrapolation.qmd
+    - 06_laboratoires_guides.qmd
+  appendices:
+    - glossaire.qmd
+    - references.qmd
+
+bibliography: references.bib
+nocite: |
+  @*
+lang: fr
+
+crossref:
+  fig-title: "Figure"
+  tbl-title: "Tableau"
+  fig-prefix: "Figure"
+  tbl-prefix: "Tableau"
+
+filters:
+  - outils/emoji-pdf.lua
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-location: right
+    toc-title: "Table des matières"
+    number-sections: true
+    smooth-scroll: true
+    link-external-newwindow: true
+  epub:
+    cover-image: images/cover.png
+    number-sections: true
+    toc: true
+    toc-depth: 2
+    toc-title: "Table des matières"
+  pdf:
+    documentclass: scrreprt
+    pdf-engine: lualatex
+    include-before-body: couverture.tex
+    include-in-header: preamble.tex
+    toc: true
+    toc-title: "Table des matières"
+    number-sections: true
+    fig-pos: "H"
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=28mm
+      - right=28mm
+
+execute:
+  echo: false
+  warning: false
+  message: false
+  freeze: auto

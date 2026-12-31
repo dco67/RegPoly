@@ -1,0 +1,745 @@
+# Laboratoires guidés {#sec-laboratoires}
+
+```{r}
+#| include: false
+source("_common.R")
+S <- lapply(LAB, scenario); names(S) <- paste0("L", 1:7)
+
+# Tableau de référence des cinq degrés pour un scénario
+ref <- function(s, val = FALSE, vc = TRUE) {
+  c <- if (val) s$cmp_val else s$cmp
+  df <- data.frame(`Degré` = c$nom, `R²` = nb(c$R2), `R² ajusté` = nb(c$R2aj), `ET résiduel` = nb(c$sigma),
+                   `ΔR²` = nb(c$dR2), `p(ΔF)` = fmt_p(c$p), check.names = FALSE)
+  if (val) df$`R² validation` <- nb(c$R2val)
+  if (vc) df$`R² VC` <- nb(s$vc[, "R2vc"])
+  knitr::kable(df, align = c("l", rep("r", ncol(df) - 1)))
+}
+note_ref <- function(s, val = FALSE) paste0(
+  if (val) paste0(sum(!s$v), " observations d'entraînement et ", sum(s$v), " de validation. ") else paste0(s$L$n, " observations. "),
+  "σ vrai = ", nb(s$sigma), ". R² VC : validation croisée à 10 plis sur les ", s$L$n, " observations (onglet Choix du degré).")
+```
+
+## Apprendre en faisant varier une chose à la fois
+
+Les chapitres précédents ont présenté les principes nécessaires pour comprendre la régression polynomiale. Ce dernier chapitre transforme ces principes en une série d'expériences contrôlées dans **RegPoly**.
+
+L'objectif n'est pas de cliquer jusqu'à obtenir un résultat attendu. Chaque laboratoire est construit comme une petite expérience : on fixe une population, on génère un échantillon reproductible, puis on modifie un élément à la fois. Cette discipline est essentielle. Si la population, l'échantillon et le modèle changent simultanément, il devient impossible de savoir ce qui explique les différences observées.
+
+Pour les scénarios qui comparent plusieurs modèles, utilisez exactement la graine indiquée et ne la modifiez pas pendant la comparaison. Lorsque **Validation** est activée, RegPoly réserve 20 % des observations et ajuste le modèle sur les 80 % restantes. La partition dépend seulement de la graine et de $n$ : elle reste donc constante pendant la comparaison des degrés.
+
+::: {.callout-note title="🖥️ Charger un laboratoire"}
+En haut du panneau latéral, le menu **Charger un scénario du manuel** règle d'un clic la population, l'échantillon, la graine et le degré ajusté de chacun des sept laboratoires. Les cases d'affichage (**Résidus**, **Validation**, **Vraie fonction**…) ne sont pas modifiées : réglez-les selon les consignes. Vous pouvez aussi utiliser **Réinit.**, puis entrer les paramètres à la main; les tableaux de paramètres ci-dessous restent la référence.
+:::
+
+Laissez les options non mentionnées à leur valeur par défaut. Notez les résultats demandés avant de passer à l'étape suivante. Ce sont surtout les changements, les structures graphiques et la convergence des indices qui doivent guider l'interprétation. Avec la graine indiquée, vous devez toutefois retrouver exactement les **résultats de référence** repliés à la fin de chaque laboratoire : consultez-les après vos propres relevés, pour vérifier.
+
+Les laboratoires sont ordonnés de façon cumulative. Il est préférable de les réaliser dans l'ordre.
+
+## Fiche d'observation
+
+Pour les laboratoires 1 à 5, utilisez une fiche semblable à celle-ci. Il n'est pas nécessaire de relever chaque indicateur à chaque étape : les consignes préciseront lesquels sont pertinents.
+
+| Degré ajusté | $R^2$ | $R^2$ ajusté | ET résiduel | $\Delta R^2$ | $p(\Delta F)$ | $R^2$ validation | Structure des résidus? |
+|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| 1 | | | | | | | |
+| 2 | | | | | | | |
+| 3 | | | | | | | |
+| 4 | | | | | | | |
+| 5 | | | | | | | |
+
+: Fiche d'observation {#tbl-fiche}
+
+Ne cherchez pas à remplir mécaniquement toutes les cases. La fiche sert à conserver une trace des résultats afin de pouvoir les comparer. L'onglet **Choix du degré** affiche d'ailleurs l'essentiel de cette fiche pour les cinq degrés à la fois; remplissez-la d'abord vous-même, degré par degré, depuis l'onglet **Application**.
+
+## Laboratoire 1 --- Quand une droite suffit
+
+### Objectif
+
+Ce premier laboratoire établit une situation de référence. La population est réellement linéaire. Nous allons vérifier ce qui se produit lorsqu'on ajoute à un modèle correct des termes polynomiaux dont la population n'a pas besoin.
+
+### Paramètres
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 1 |
+| | Coefficient linéaire | 0,7 |
+| Échantillon simulé | Nombre d'observations | 150 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,30 |
+| | Graine | 1101 |
+
+Conservez **Vraie fonction** et **Courbe ajustée** activées. Activez **Résidus**. Laissez **Validation** désactivée pour le moment.
+
+### Étape 1 --- Ajuster la droite
+
+Choisissez **Linéaire --- degré 1**.
+
+Observez d'abord le graphique avant de consulter les statistiques. La courbe ajustée suit-elle raisonnablement la vraie fonction? Les observations sont-elles réparties de part et d'autre de la droite sans région manifestement mal représentée?
+
+Examinez ensuite les résidus. La courbe orange de lissage doit être interprétée comme un résumé de la structure moyenne laissée dans les résidus. Demandez-vous si elle révèle une courbure systématique que le modèle linéaire aurait oubliée.
+
+Relevez $R^2$, $R^2$ ajusté et l'écart-type résiduel.
+
+### Étape 2 --- Ajouter un terme quadratique inutile
+
+Sans modifier aucun paramètre de population ou d'échantillon, choisissez **Quadratique --- degré 2**.
+
+Comparez le nouveau $R^2$ à celui du modèle linéaire. Il ne peut pas diminuer. Relevez maintenant $\Delta R^2$ et $p(\Delta F)$ dans le tableau de comparaison.
+
+Examinez aussi le $R^2$ ajusté. S'améliore-t-il suffisamment pour suggérer que la complexité supplémentaire apporte quelque chose d'utile?
+
+Enfin, comparez les résidus. L'ajout de $X^2$ a-t-il supprimé une structure importante qui était présente auparavant, ou le nuage était-il déjà adéquatement représenté par la droite?
+
+### Étape 3 --- Pousser la complexité jusqu'au degré 5
+
+Passez successivement aux degrés 3, 4 et 5. À chaque étape, relevez le gain de $R^2$, le $R^2$ ajusté et le test de l'amélioration.
+
+Ne concluez pas qu'un modèle est meilleur simplement parce que son $R^2$ est légèrement plus élevé. Demandez plutôt ce que les termes supplémentaires ont réellement apporté.
+
+### Étape 4 --- Vérifier la généralisation
+
+Activez maintenant **Validation** et reprenez la comparaison des degrés 1 à 5. Conservez la même graine.
+
+Comparez $R^2_{\text{entraînement}}$ et $R^2_{\text{validation}}$. Les modèles complexes provoquent-ils nécessairement un effondrement spectaculaire de la validation? Si ce n'est pas le cas, cela signifie-t-il qu'il faut les conserver?
+
+### Questions de synthèse
+
+1. Pourquoi le $R^2$ augmente-t-il ou demeure-t-il constant lorsqu'on ajoute des termes?
+2. Quel indicateur peut diminuer lorsqu'un terme inutile est ajouté?
+3. Les résidus du modèle linéaire suggéraient-ils une structure manquante?
+4. Un terme non nécessaire doit-il obligatoirement produire une très mauvaise validation?
+5. Si les degrés 1 et 5 prédisent presque aussi bien, lequel choisiriez-vous et pourquoi?
+
+### Conclusion attendue
+
+Lorsque la relation de population est linéaire, une droite peut suffire à représenter la structure. Les degrés supplémentaires peuvent améliorer légèrement l'ajustement d'entraînement parce qu'ils disposent de paramètres supplémentaires, mais cette amélioration n'établit pas qu'une structure supplémentaire existe. Le principe de parcimonie favorise le modèle le plus simple lorsque la complexité additionnelle n'est appuyée ni par un gain substantiel, ni par les diagnostics, ni par une meilleure généralisation.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 1"}
+**Étapes 1 à 3** (validation désactivée). `r note_ref(S$L1)`
+
+```{r}
+ref(S$L1)
+```
+
+**Étape 4** (validation activée).
+
+```{r}
+ref(S$L1, val = TRUE, vc = FALSE)
+```
+
+Le $R^2$ passe de `r nb(S$L1$cmp$R2[1], 4)` à `r nb(S$L1$cmp$R2[5], 4)` du degré 1 au degré 5 : des gains de l'ordre du millième, aucun significatif. Le $R^2$ ajusté reste pratiquement constant : son maximum, au degré 5, ne dépasse celui de la droite que de `r nb(max(S$L1$cmp$R2aj) - S$L1$cmp$R2aj[1], 5)`, une différence sans aucune portée. La courbe de lissage des résidus du modèle linéaire reste proche de zéro. Avec la validation activée, le terme $X^4$ devient même significatif sur les données d'entraînement ($p = `r nbm(S$L1$cmp_val$p[4])`$) : un faux positif. Le $R^2$ de validation, lui, baisse lentement de `r nb(S$L1$cmp_val$R2val[1])` à `r nb(S$L1$cmp_val$R2val[5])` : pas d'effondrement, mais aucun gain non plus. La droite s'impose.
+:::
+
+## Laboratoire 2 --- Une courbure ignorée
+
+### Objectif
+
+Ce laboratoire produit volontairement un **sous-ajustement**. Une relation quadratique sera d'abord analysée avec une droite, puis avec le degré approprié. L'objectif est d'apprendre à reconnaître une structure manquante avant même de regarder la valeur $p$. C'est le fil rouge des chapitres 1 à 5.
+
+### Paramètres
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 2 |
+| | Coefficient linéaire | 0,4 |
+| | Coefficient quadratique | 0,6 |
+| Échantillon simulé | Nombre d'observations | 120 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,30 |
+| | Graine | 2202 |
+
+Activez **Vraie fonction**, **Courbe ajustée** et **Résidus**. Laissez d'abord **Validation** désactivée.
+
+### Étape 1 --- Forcer un modèle linéaire
+
+Choisissez **Linéaire --- degré 1**.
+
+Ne regardez pas immédiatement le tableau de comparaison. Examinez d'abord la vraie fonction et la droite ajustée. Repérez les régions où la droite passe systématiquement au-dessus ou au-dessous de la fonction.
+
+Passez ensuite aux graphiques des résidus. Dans **Résidus vs X**, cherchez une structure correspondant à la courbure que la droite ne pouvait pas reproduire. Reliez mentalement les régions de résidus positifs et négatifs aux régions où la droite sous-estime ou surestime la vraie fonction.
+
+Relevez $R^2$, $R^2$ ajusté et l'écart-type résiduel.
+
+### Étape 2 --- Donner au modèle la flexibilité nécessaire
+
+Passez à **Quadratique --- degré 2**, sans changer l'échantillon.
+
+Observez dans cet ordre :
+
+1. la courbe ajustée par rapport à la vraie fonction;
+2. les résidus et leur lissage;
+3. le changement de l'écart-type résiduel;
+4. le gain $\Delta R^2$;
+5. le test $\Delta F$ associé à l'ajout de $X^2$.
+
+Le diagnostic doit être construit à partir de l'ensemble de ces informations. La valeur $p$ vient confirmer ou nuancer une amélioration que vous devez déjà avoir observée graphiquement.
+
+### Étape 3 --- Masquer la réponse
+
+Désactivez **Vraie fonction**.
+
+Regardez de nouveau le modèle linéaire, puis le modèle quadratique. Imaginez maintenant qu'il s'agit de données réelles et que la relation de population est inconnue.
+
+Quels indices vous permettraient encore de soupçonner que la droite est insuffisante? Quels indices vous permettraient de préférer le modèle quadratique sans connaître la « bonne réponse »?
+
+### Étape 4 --- Ajouter encore un degré
+
+Passez au degré 3. Le $R^2$ peut encore augmenter. Examinez cependant $\Delta R^2$, $p(\Delta F)$, le $R^2$ ajusté et les résidus.
+
+Le terme cubique corrige-t-il une structure encore visible après l'ajustement quadratique, ou cherche-t-il surtout à suivre des fluctuations locales?
+
+### Questions de synthèse
+
+1. Quel était le signe graphique le plus clair du sous-ajustement linéaire?
+2. Un $R^2$ raisonnablement élevé aurait-il suffi à détecter le problème?
+3. Qu'est devenue la structure des résidus après l'ajout de $X^2$?
+4. Pourquoi est-il utile de masquer la vraie fonction?
+5. Quelles informations utiliseriez-vous avec de vraies données pour défendre le degré 2?
+
+### Conclusion attendue
+
+Le sous-ajustement est un problème de forme. Lorsqu'un modèle est trop rigide, une partie de la structure systématique demeure dans les résidus. L'ajout du terme approprié doit produire une amélioration cohérente : meilleure représentation de la courbe, réduction de l'erreur, gain d'ajustement et disparition ou atténuation de la structure résiduelle.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 2"}
+`r note_ref(S$L2)`
+
+```{r}
+ref(S$L2)
+```
+
+La droite laisse un U très net dans les résidus ($R^2 = `r nbm(S$L2$cmp$R2[1])`$, écart-type résiduel `r nb(S$L2$cmp$sigma[1])`, plus de trois fois $\sigma$). Le terme $X^2$ apporte $\Delta R^2 = `r nbm(S$L2$cmp$dR2[2])`$ et ramène l'écart-type résiduel à `r nb(S$L2$cmp$sigma[2])`; le U disparaît. Le terme cubique n'apporte rien ($p = `r nbm(S$L2$cmp$p[3])`$) et le $R^2$ ajusté diminue.
+:::
+
+## Laboratoire 3 --- Le piège du R² élevé
+
+### Objectif
+
+Un modèle peut expliquer une grande proportion de la variance sans représenter correctement toute la forme de la relation. Ce laboratoire vise à briser l'habitude consistant à lire $R^2$ comme un verdict global.
+
+### Paramètres
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 3 |
+| | Coefficient linéaire | 0,8 |
+| | Coefficient quadratique | 0,15 |
+| | Coefficient cubique | 0,20 |
+| Échantillon simulé | Nombre d'observations | 180 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,25 |
+| | Graine | 3303 |
+
+Activez **Résidus**.
+
+### Étape 1 --- Ajuster volontairement un modèle trop simple
+
+Commencez par **Linéaire --- degré 1**. Relevez le $R^2$, mais ne prenez aucune décision à partir de lui.
+
+Examinez la courbe et les résidus. Demandez-vous si une proportion importante de variance expliquée peut coexister avec une structure systématique non expliquée.
+
+Passez ensuite au degré 2. Notez le nouveau $R^2$ et observez si le modèle quadratique récupère une partie de la forme sans nécessairement la récupérer entièrement.
+
+### Étape 2 --- Ajuster le degré 3
+
+Passez à **Cubique --- degré 3**.
+
+Comparez les trois modèles à partir de quatre familles d'indices : ajustement global, gains séquentiels, forme de la courbe et résidus.
+
+Ne demandez pas seulement « quel modèle a le plus grand $R^2$? ». Demandez plutôt « à quel degré les différents indices cessent-ils de signaler une structure importante non représentée? »
+
+### Étape 3 --- Comparer ce que disent les chiffres et ce que montre le graphique
+
+Désactivez temporairement **Vraie fonction**. Classez les modèles 1, 2 et 3 uniquement à partir des informations qui seraient disponibles avec des données réelles.
+
+Réactivez ensuite la vraie fonction et vérifiez votre raisonnement.
+
+### Questions de synthèse
+
+1. Le modèle de degré 1 pouvait-il avoir un $R^2$ qui semblait impressionnant malgré une mauvaise spécification?
+2. Quel renseignement les résidus ont-ils fourni que $R^2$ ne fournissait pas?
+3. Le passage du degré 1 au degré 2 réglait-il tout le problème?
+4. Quelle est la différence entre « expliquer beaucoup de variance » et « représenter correctement la forme »?
+5. Pourquoi plusieurs diagnostics doivent-ils converger avant de retenir un degré?
+
+### Conclusion attendue
+
+Le $R^2$ décrit la quantité de variation expliquée dans l'échantillon; il ne certifie pas la forme du modèle. Une composante dominante de la relation peut produire un $R^2$ élevé alors qu'une structure plus subtile demeure dans les résidus. Le diagnostic d'un modèle polynomial exige donc de regarder à la fois l'ampleur de l'ajustement et ce qui reste inexpliqué.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 3"}
+`r note_ref(S$L3)`
+
+```{r}
+ref(S$L3)
+```
+
+La droite obtient déjà $R^2 = `r nbm(S$L3$cmp$R2[1])`$, mais ses résidus forment une vague (voir la @fig-residus-l3 du chapitre 4). Le degré 2 n'en corrige qu'une partie ($\Delta R^2 = `r nbm(S$L3$cmp$dR2[2])`$); le degré 3 apporte encore $\Delta R^2 = `r nbm(S$L3$cmp$dR2[3])`$, ramène l'écart-type résiduel près de $\sigma$ et aplatit les résidus. Les degrés 4 et 5 n'apportent plus rien.
+:::
+
+## Laboratoire 4 --- Même population, données plus ou moins informatives
+
+```{r}
+#| include: false
+b4 <- S$L4$b
+cas <- function(n = 150, e = 0.30, x = 3, g = 4404) { d <- generer_donnees(n, b4, e, -x, x, g); c <- comparer_degres(d, 2)
+  m <- ajuster(d, 2); s <- summary(m)$coefficients
+  list(d = d, c = c, s = s, sigma = attr(d, "sigma")) }
+```
+
+### Objectif
+
+La structure de population ne change pas nécessairement lorsque les résultats empiriques deviennent moins clairs. Ce laboratoire isole les effets de la **taille d'échantillon**, de l'**erreur aléatoire** et de l'**étendue de $X$**.
+
+### Population commune
+
+Utilisez la même population pour toutes les expériences :
+
+| Paramètre | Valeur |
+|:--|--:|
+| Degré de la vraie relation | 2 |
+| Coefficient linéaire | 0,3 |
+| Coefficient quadratique | −0,5 |
+| Graine | 4404 |
+
+Ajustez un modèle quadratique et activez **Vraie fonction**, **Courbe ajustée** et **Résidus**.
+
+### Expérience A --- Modifier uniquement le bruit
+
+Commencez avec $n = 150$, $X \in [-3 ; 3]$ et une erreur aléatoire de 0,10 (les réglages chargés par le menu).
+
+Observez la proximité entre les observations, la vraie fonction et la courbe ajustée. Relevez $R^2$ et l'écart-type résiduel.
+
+Augmentez ensuite **Erreur aléatoire** à 0,40, puis à 0,80. Ne changez rien d'autre.
+
+À chaque étape, demandez-vous ce qui a réellement changé dans la population. La fonction vraie est-elle différente? La courbure est-elle devenue plus faible dans la population, ou seulement plus difficile à reconnaître dans les observations?
+
+Comparez également l'évolution du $R^2$ et de l'écart-type résiduel. Ces deux indicateurs réagissent-ils de la même manière au bruit?
+
+### Expérience B --- Modifier uniquement le nombre d'observations
+
+Remettez l'erreur à 0,30 et conservez l'étendue $[-3 ; 3]$. Comparez successivement $n = 30$, $n = 100$ et $n = 500$, en conservant la graine 4404.
+
+Examinez la stabilité de la courbe ajustée, la précision apparente avec laquelle elle retrouve la vraie fonction et les tests associés au terme quadratique.
+
+Une grande taille d'échantillon ne rend pas la population « plus courbe ». Elle fournit davantage d'information sur une courbure qui existait déjà.
+
+### Expérience C --- Modifier uniquement l'étendue de X
+
+Fixez maintenant $n = 150$ et l'erreur à 0,30. Comparez $X\in[-1 ; 1]$, $X\in[-2 ; 2]$ et $X\in[-3 ; 3]$.
+
+La fonction de population est algébriquement la même dans les trois cas, mais vous n'en observez pas la même portion.
+
+Demandez-vous à quel point la courbure est facile à distinguer sur chacune des trois étendues, et quelle part de l'ajustement revient au terme $X^2$ (le $\Delta R^2$ de la ligne « Quadratique »). Cette expérience montre pourquoi l'information sur une relation ne dépend pas uniquement du nombre d'observations : elle dépend aussi de l'endroit où elles sont observées.
+
+::: {.callout-warning title="Erreur relative et étendue"}
+Dans RegPoly, l'erreur est proportionnelle à l'écart-type de $f(X)$ sur l'étendue choisie (chapitre 2). Réduire l'étendue réduit donc aussi $\sigma$ : surveillez la valeur affichée sous le curseur. La courbure reste ainsi détectable, mais sa **part** dans la relation diminue fortement. Avec des données réelles, où la précision des mesures ne dépend pas de l'étendue, une étendue réduite peut masquer complètement une courbure (@fig-etendue).
+:::
+
+### Expérience D --- Le rôle de la graine
+
+Choisissez une condition relativement difficile : $n = 30$, erreur 0,50, étendue $[-3 ; 3]$.
+
+Comparez quelques graines, par exemple 4404, 4405 et 4406. Ne cherchez pas une graine qui donne « le bon résultat ». Observez plutôt la variabilité naturelle des estimations d'un échantillon à l'autre.
+
+Revenez ensuite à la graine 4404. Vous devez retrouver exactement le même échantillon et les mêmes résultats pour les mêmes réglages.
+
+### Questions de synthèse
+
+1. Qu'est-ce qui change lorsque l'erreur augmente : la population ou la visibilité de sa structure?
+2. Pourquoi les estimations sont-elles généralement plus stables avec $n = 500$ qu'avec $n = 30$?
+3. Comment une étendue réduite de $X$ peut-elle masquer une courbure pourtant réelle?
+4. Pourquoi une seule simulation ne permet-elle pas de juger la stabilité générale d'une méthode?
+5. Pourquoi faut-il néanmoins fixer la graine lorsqu'on compare deux modèles sur un même échantillon?
+
+### Conclusion attendue
+
+La qualité de l'information dépend à la fois de la force de la structure, du bruit, de la taille de l'échantillon et de la région de $X$ observée. Un résultat empirique peu convaincant ne signifie pas nécessairement que la structure est absente de la population. Inversement, un échantillon favorable peut donner une impression exagérée de clarté.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 4 (modèle quadratique)"}
+```{r}
+#| include: false
+lig <- function(k, etiq) data.frame(Condition = etiq, `σ vrai` = nb(k$sigma), `R²` = nb(k$c$R2[2]), `ET résiduel` = nb(k$c$sigma[2]),
+  `ΔR² (X²)` = nb(k$c$dR2[2]), `p(ΔF)` = fmt_p(k$c$p[2]), `b₂ (ET)` = paste0(nb(k$s[3, 1]), " (", nb(k$s[3, 2]), ")"), check.names = FALSE)
+A <- rbind(lig(cas(e = 0.1), "erreur 0,10"), lig(cas(e = 0.4), "erreur 0,40"), lig(cas(e = 0.8), "erreur 0,80"))
+B <- rbind(lig(cas(n = 30), "n = 30"), lig(cas(n = 100), "n = 100"), lig(cas(n = 500), "n = 500"))
+C <- rbind(lig(cas(x = 1), "X ∈ [−1 ; 1]"), lig(cas(x = 2), "X ∈ [−2 ; 2]"), lig(cas(x = 3), "X ∈ [−3 ; 3]"))
+D <- rbind(lig(cas(n = 30, e = 0.5, g = 4404), "graine 4404"), lig(cas(n = 30, e = 0.5, g = 4405), "graine 4405"), lig(cas(n = 30, e = 0.5, g = 4406), "graine 4406"))
+kt <- function(df) knitr::kable(df, align = c("l", rep("r", ncol(df) - 1)))
+```
+Valeur vraie : $\beta_2 = -0{,}5$.
+
+**Expérience A** ($n = 150$, $X \in [-3 ; 3]$)
+
+```{r}
+kt(A)
+```
+
+Le $R^2$ suit à peu près $1/(1 + \text{erreur}^2)$; l'écart-type résiduel suit $\sigma$. Le premier baisse, le second augmente : ils mesurent la même dégradation sur deux échelles différentes. La courbure reste très significative.
+
+**Expérience B** (erreur 0,30, $X \in [-3 ; 3]$)
+
+```{r}
+kt(B)
+```
+
+L'erreur type de $b_2$ diminue à peu près comme $1/\sqrt{n}$; le $R^2$, lui, change peu : il dépend surtout du rapport signal/bruit, non de $n$.
+
+**Expérience C** ($n = 150$, erreur 0,30)
+
+```{r}
+kt(C)
+```
+
+Sur $[-1 ; 1]$, le terme $X^2$ n'explique plus que `r nb(cas(x = 1)$c$dR2[2], 2)` de la variance, contre `r nb(cas(x = 3)$c$dR2[2], 2)` sur $[-3 ; 3]$ : la relation y paraît surtout linéaire. Comme $\sigma$ diminue avec l'étendue, le $R^2$ du modèle quadratique reste voisin de 0,92.
+
+**Expérience D** ($n = 30$, erreur 0,50, $X \in [-3 ; 3]$)
+
+```{r}
+kt(D)
+```
+
+D'une graine à l'autre, $b_2$ varie de `r nb(cas(n = 30, e = 0.5, g = 4404)$s[3, 1], 2)` à `r nb(cas(n = 30, e = 0.5, g = 4405)$s[3, 1], 2)` et le $R^2$ de `r nb(cas(n = 30, e = 0.5, g = 4405)$c$R2[2], 2)` à `r nb(cas(n = 30, e = 0.5, g = 4406)$c$R2[2], 2)`, alors que la population n'a pas changé.
+:::
+
+## Laboratoire 5 --- Complexité, validation et surajustement
+
+### Objectif
+
+Ce laboratoire étudie la différence entre **mieux ajuster les données d'entraînement** et **mieux généraliser**. Il vise aussi à montrer que le surajustement n'est pas toujours un phénomène spectaculaire.
+
+### Paramètres
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 2 |
+| | Coefficient linéaire | 0,4 |
+| | Coefficient quadratique | 0,5 |
+| Échantillon simulé | Nombre d'observations | 80 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,55 |
+| | Graine | 5505 |
+
+Activez **Validation** et **Résidus**.
+
+### Étape 1 --- Établir le modèle de référence
+
+Choisissez **Quadratique --- degré 2**. Relevez :
+
+- $R^2_{\text{entraînement}}$;
+- $R^2_{\text{validation}}$;
+- leur écart $\Delta$;
+- $R^2$ ajusté;
+- RMSE de validation.
+
+Examinez également les résidus.
+
+### Étape 2 --- Ajouter des termes qui n'existent pas dans la population
+
+Passez successivement aux degrés 3, 4 et 5.
+
+Pour chaque degré, notez les indicateurs précédents ainsi que $\Delta R^2$ et $p(\Delta F)$ pour le terme nouvellement ajouté.
+
+Surveillez particulièrement trois phénomènes : le $R^2$ d'entraînement, qui tend à bénéficier de la complexité; le $R^2$ de validation, qui n'a aucune obligation de s'améliorer; et la forme de la courbe aux extrémités, qui peut devenir plus instable.
+
+### Étape 3 --- Ne pas forcer le diagnostic
+
+Il est possible que le degré 5 ne produise pas une catastrophe. Si l'écart entraînement-validation demeure faible, ne concluez pas que l'expérience a « échoué ».
+
+Posez plutôt la question appropriée : **qu'avons-nous gagné en échange des paramètres supplémentaires?**
+
+Si le modèle complexe n'améliore pratiquement pas la validation, si les gains $\Delta R^2$ sont faibles et si aucune structure résiduelle importante n'exige ces termes, la complexité demeure difficile à justifier même en l'absence d'un effondrement de performance. Consultez enfin l'onglet **Choix du degré** : quel degré la validation croisée désigne-t-elle?
+
+### Étape 4 --- Rendre le problème plus difficile
+
+Réduisez maintenant le nombre d'observations à 30 tout en conservant la même population, l'erreur 0,55 et la graine 5505. Reprenez les degrés 2 à 5.
+
+Comparez la stabilité des résultats avec ceux obtenus pour $n = 80$. Les écarts entre entraînement et validation sont-ils plus variables? Les courbes de haut degré deviennent-elles plus sensibles aux observations particulières?
+
+### Étape 5 --- Une autre réalisation de la même population
+
+Conservez $n = 30$ et remplacez la graine 5505 par 5506. Recommencez rapidement la comparaison.
+
+Le « meilleur » degré selon un indicateur isolé est-il nécessairement le même? Cette variation rappelle qu'une seule partition de validation contient elle-même du hasard.
+
+### Questions de synthèse
+
+1. Pourquoi le $R^2$ d'entraînement favorise-t-il naturellement les modèles complexes?
+2. Pourquoi le $R^2$ de validation est-il plus pertinent pour la généralisation?
+3. Un faible écart entraînement-validation prouve-t-il qu'un terme supplémentaire est nécessaire?
+4. Pourquoi le surajustement devient-il souvent plus visible lorsque $n$ diminue ou que le bruit augmente?
+5. Si les degrés 2 et 5 ont une performance de validation semblable, quels autres arguments favorisent le degré 2?
+6. Pourquoi une seule partition 80/20 ne doit-elle pas être traitée comme une vérité absolue?
+
+### Conclusion attendue
+
+Le surajustement est une question de généralisation, pas simplement de complexité algébrique. Un modèle plus complexe n'est pas automatiquement mauvais, mais sa complexité doit apporter quelque chose. La validation fournit une information importante en confrontant le modèle à des observations non utilisées pour l'estimation, sans transformer pour autant une seule partition en règle de décision automatique.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 5"}
+```{r}
+#| include: false
+S30a <- scenario(LAB[5], n = 30); S30b <- scenario(LAB[5], n = 30, graine = 5506)
+c5 <- S$L5$cmp_val
+```
+**Étapes 1 à 3** ($n = 80$). `r note_ref(S$L5, TRUE)`
+
+```{r}
+ref(S$L5, val = TRUE)
+```
+
+Au degré 2 : $\Delta = `r nbm(c5$R2[2] - c5$R2val[2])`$ et RMSE de validation `r nb(c5$RMSEval[2])`. Le degré 5 obtient le meilleur $R^2$ d'entraînement et le meilleur $R^2$ ajusté, avec un test $\Delta F$ significatif au seuil de 5 %, mais son $R^2$ de validation recule à `r nb(c5$R2val[5])` et sa courbe se recourbe aux extrémités. La validation croisée désigne le degré `r which.max(S$L5$vc[, "R2vc"])`, de justesse : les degrés 2 à 5 y sont presque à égalité.
+
+**Étape 4** ($n = 30$, graine 5505). `r note_ref(S30a, TRUE)`
+
+```{r}
+ref(S30a, val = TRUE)
+```
+
+**Étape 5** ($n = 30$, graine 5506). `r note_ref(S30b, TRUE)`
+
+```{r}
+ref(S30b, val = TRUE)
+```
+
+Avec 6 observations de validation seulement, le $R^2$ de validation varie fortement d'un degré et d'une graine à l'autre : avec la graine 5506, il désigne même le degré `r which.max(S30b$cmp_val$R2val)`, alors que la validation croisée désigne le degré `r which.max(S30b$vc[, "R2vc"])`. Le degré qu'une seule partition désigne n'a rien de stable.
+:::
+
+## Laboratoire 6 --- Interpolation, incertitude et extrapolation
+
+### Objectif
+
+Ce laboratoire relie le choix du modèle à son utilisation prédictive. L'étudiant doit être capable, à la fin, de distinguer prédiction ponctuelle, intervalle de confiance, intervalle de prédiction, interpolation et extrapolation, puis d'expliquer pourquoi les polynômes deviennent particulièrement fragiles hors de l'étendue observée.
+
+### Paramètres
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 3 |
+| | Coefficient linéaire | 0,5 |
+| | Coefficient quadratique | −0,15 |
+| | Coefficient cubique | 0,20 |
+| Échantillon simulé | Nombre d'observations | 150 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,35 |
+| | Graine | 6606 |
+
+Choisissez **Cubique --- degré 3** et ouvrez l'onglet **Prédiction**. Conservez d'abord le niveau de confiance à 95 %.
+
+### Étape 1 --- Prédire au centre des données
+
+Entrez $X=0$. Relevez la valeur prédite, les bornes de l'IC et les bornes de l'IP.
+
+Répondez immédiatement à deux questions : lequel des deux intervalles est le plus large? Pourquoi?
+
+Ne dites pas simplement que l'IP est plus large « parce que c'est ainsi ». Reliez cette différence aux deux sources d'incertitude : estimation de la moyenne et variabilité d'une nouvelle observation autour de cette moyenne.
+
+### Étape 2 --- Se déplacer dans la région observée
+
+Entrez successivement $X=1$, $X=2$ et $X=2{,}8$.
+
+À chaque étape, observez la position du point prédit et la largeur des intervalles. Comparez ces largeurs à celles obtenues pour $X=0$.
+
+Vous êtes toujours en interpolation tant que la valeur choisie demeure dans l'étendue des données utilisées pour l'ajustement.
+
+### Étape 3 --- Franchir la frontière
+
+Entrez maintenant $X=3{,}5$.
+
+RegPoly doit signaler que la valeur se trouve hors de l'étendue utilisée pour l'ajustement. Vous êtes en extrapolation.
+
+Notez la prédiction et la largeur des intervalles. Passez ensuite à $X=4$, puis $X=5$.
+
+Observez comment la courbe se prolonge. La valeur prédite doit être interprétée comme la conséquence mathématique du modèle cubique estimé, et non comme une observation directe de ce qui se produit réellement dans cette région.
+
+### Étape 4 --- Comparer des modèles presque raisonnables dans les données
+
+Revenez dans l'onglet **Application** et choisissez **Quadratique --- degré 2**. Examinez son ajustement dans la région observée. Revenez ensuite à **Prédiction** et comparez les prédictions des degrés 2 et 3 pour $X=0$, puis pour $X=4$ ou $X=5$. Le tableau placé sous le graphique de l'onglet **Prédiction** donne directement la même prédiction pour les cinq degrés.
+
+Les différences entre modèles peuvent être modestes à l'intérieur de l'étendue observée et beaucoup plus importantes à l'extérieur.
+
+Répétez ensuite avec un modèle de degré 4. Ce degré supplémentaire n'existe pas dans la population, mais il peut modifier fortement la trajectoire extrapolée.
+
+### Étape 5 --- Modifier le niveau de confiance
+
+Avec $X=2$, comparez les niveaux de confiance 80 %, 95 % et 99 %.
+
+La prédiction ponctuelle doit rester la même : vous n'avez pas changé le modèle. En revanche, les intervalles doivent s'élargir lorsque le niveau de confiance augmente.
+
+Répétez brièvement à $X=4$. Des intervalles plus larges reconnaissent davantage d'incertitude statistique, mais ils ne démontrent pas que la forme extrapolée est correcte.
+
+### Questions de synthèse
+
+1. Quelle quantité estime la prédiction ponctuelle?
+2. Pourquoi l'IP est-il plus large que l'IC?
+3. À quel moment précis passe-t-on de l'interpolation à l'extrapolation?
+4. Pourquoi deux modèles semblables dans la région observée peuvent-ils diverger fortement à l'extérieur?
+5. Un IC ou un IP à 99 % résout-il le problème d'une mauvaise forme fonctionnelle en extrapolation?
+6. Pourquoi un terme polynomial de haut degré peut-il devenir dominant loin des données?
+7. Quelle information supplémentaire souhaiteriez-vous obtenir avant de prendre une décision importante fondée sur une extrapolation?
+
+### Conclusion attendue
+
+La prédiction ne se résume pas à calculer $\widehat{Y}$. Il faut identifier ce qui est prédit, quantifier l'incertitude et vérifier où se situe la valeur de $X$ par rapport aux données. L'extrapolation est particulièrement fragile avec les polynômes parce que les puissances élevées peuvent amplifier rapidement de petites différences entre modèles. Un intervalle statistique ne protège pas contre une forme fonctionnelle inadéquate.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 6"}
+```{r}
+#| include: false
+d6 <- S$L6$d; vf <- function(x) vraie_fonction(x, S$L6$b)
+lp <- function(m, x, niv = 0.95, etiq = NULL) { p <- predire(m, x, niv)
+  data.frame(X = if (is.null(etiq)) virgule(x) else etiq, `Ŷ` = nb(p$fit, 2), IC = paste0("[", nb(p$ic_bas, 2), " ; ", nb(p$ic_haut, 2), "]"),
+    `Largeur IC` = nb(p$ic_haut - p$ic_bas, 2), IP = paste0("[", nb(p$ip_bas, 2), " ; ", nb(p$ip_haut, 2), "]"), `Largeur IP` = nb(p$ip_haut - p$ip_bas, 2),
+    `E(Y | X) vraie` = nb(vf(x), 2), check.names = FALSE) }
+m3 <- ajuster(d6, 3)
+kt <- function(df) knitr::kable(df, align = c("l", rep("r", ncol(df) - 1)))
+```
+Données d'ajustement : $X \in [`r nbm(min(d6$x1), 2)` ; `r nbm(max(d6$x1), 2)`]$.
+
+**Étapes 1 à 3** (modèle cubique, 95 %)
+
+```{r}
+kt(do.call(rbind, lapply(c(0, 1, 2, 2.8, 3.5, 4, 5), function(x) lp(m3, x))))
+```
+
+**Étape 4** (prédictions selon le degré)
+
+```{r}
+tab4 <- do.call(rbind, lapply(2:4, function(k) { m <- ajuster(d6, k)
+  data.frame(`Degré` = NOMS_DEGRES[k], `Ŷ en X = 0` = nb(predire(m, 0)$fit, 2), `Ŷ en X = 4` = nb(predire(m, 4)$fit, 2), `Ŷ en X = 5` = nb(predire(m, 5)$fit, 2), check.names = FALSE) }))
+kt(rbind(tab4, data.frame(`Degré` = "Vraie moyenne", `Ŷ en X = 0` = nb(vf(0), 2), `Ŷ en X = 4` = nb(vf(4), 2), `Ŷ en X = 5` = nb(vf(5), 2), check.names = FALSE)))
+```
+
+**Étape 5** (modèle cubique)
+
+```{r}
+kt(do.call(rbind, lapply(c(2, 4), function(x) do.call(rbind, lapply(c(0.80, 0.95, 0.99), function(a) lp(m3, x, a, paste0(virgule(x), "\u00a0(", round(100 * a), "\u00a0%)")))))))
+```
+:::
+
+## Laboratoire 7 --- Diagnostic intégrateur : vous êtes l'analyste
+
+### Objectif
+
+Les laboratoires précédents indiquaient le phénomène à observer. Celui-ci inverse la démarche. Vous devez maintenant analyser une situation sans utiliser immédiatement l'information privilégiée fournie par la simulation.
+
+L'objectif est de construire une décision comme vous devriez le faire avec des données réelles.
+
+### Paramètres
+
+Entrez les paramètres suivants (ou chargez le laboratoire 7), puis **désactivez Vraie fonction avant de commencer l'analyse**. Ne lisez pas les coefficients de population trop attentivement : faites comme si vous ne les connaissiez pas.
+
+| Panneau | Paramètre | Valeur |
+|:--|:--|--:|
+| Modèle de la population | Degré de la vraie relation | 3 |
+| | Coefficient linéaire | 0,6 |
+| | Coefficient quadratique | 0,25 |
+| | Coefficient cubique | −0,18 |
+| Échantillon simulé | Nombre d'observations | 100 |
+| | Étendue de $X$ | $[-3 ; 3]$ |
+| | Erreur aléatoire | 0,40 |
+| | Graine | 7707 |
+
+Activez **Résidus** et **Validation**. Gardez la vraie fonction masquée jusqu'à ce que votre décision soit prise; n'ouvrez pas non plus l'onglet **Choix du degré**, qui signale le degré de la population.
+
+### Étape 1 --- Commencer par le modèle le plus simple
+
+Ajustez le degré 1.
+
+Rédigez deux ou trois phrases de diagnostic avant de changer de degré. Votre commentaire doit mentionner la forme de la courbe, les résidus et les indicateurs d'ajustement ou de validation qui vous semblent pertinents.
+
+### Étape 2 --- Construire progressivement le modèle
+
+Passez au degré 2, puis au degré 3. Pour chaque passage, demandez :
+
+- quel gain le nouveau terme apporte-t-il?
+- une structure visible dans les résidus disparaît-elle?
+- le $R^2$ ajusté évolue-t-il favorablement?
+- la validation s'améliore-t-elle, se maintient-elle ou se détériore-t-elle?
+- la complexité supplémentaire possède-t-elle une justification identifiable?
+
+Ne passez pas immédiatement aux degrés 4 et 5. Décidez d'abord si le degré 3 vous semble suffisant.
+
+### Étape 3 --- Tester votre résistance à la complexité
+
+Ajustez ensuite les degrés 4 et 5.
+
+Si l'un d'eux produit un $R^2$ d'entraînement légèrement supérieur, demandez-vous si cette amélioration suffit à renverser votre décision précédente.
+
+Choisissez maintenant **un seul degré final** et rédigez une justification courte qui ne repose pas sur un indicateur unique.
+
+### Étape 4 --- Révéler la population
+
+Réactivez **Vraie fonction**.
+
+Comparez votre choix au degré utilisé pour générer la population. Si vous avez choisi le degré 3, ne concluez pas simplement « j'avais raison ». Identifiez les indices qui vous ont permis d'arriver à cette décision sans voir la vraie fonction.
+
+Si vous avez choisi un autre degré, examinez pourquoi. L'échantillon était-il ambigu? Un indicateur particulier vous a-t-il trop influencé? Votre choix était-il néanmoins défendable à partir des données observées?
+
+### Étape 5 --- Produire une prédiction raisonnée
+
+Avec le modèle que vous avez retenu, ouvrez **Prédiction**.
+
+Choisissez une valeur de $X$ située dans la région observée et rédigez une phrase distinguant clairement la prédiction ponctuelle, l'IC et l'IP.
+
+Choisissez ensuite une valeur située hors de l'étendue et rédigez une seconde phrase expliquant pourquoi cette prédiction doit être traitée avec davantage de prudence.
+
+### Rapport final
+
+Votre rapport de laboratoire doit répondre, en prose, aux cinq questions suivantes :
+
+1. Quel degré avez-vous retenu?
+2. Quels éléments graphiques soutiennent ce choix?
+3. Quels éléments numériques soutiennent ou nuancent ce choix?
+4. Que vous apprend la validation sur la capacité de généralisation?
+5. Quelle limite imposeriez-vous à l'utilisation prédictive de ce modèle?
+
+Un bon rapport ne consiste pas à accumuler les valeurs de $R^2$ et les valeurs $p$. Il doit montrer comment les différentes sources d'information conduisent ensemble à une décision.
+
+::: {.callout-tip collapse="true" title="Résultats de référence — laboratoire 7 (à n'ouvrir qu'après votre décision)"}
+`r note_ref(S$L7, TRUE)`
+
+```{r}
+ref(S$L7, val = TRUE)
+```
+
+```{r}
+#| include: false
+c7 <- S$L7$cmp_val
+```
+La droite est clairement insuffisante ($R^2$ de validation `r nb(c7$R2val[1])`). Le degré 2 améliore l'ajustement, mais les résidus gardent une forme en S et le $R^2$ de validation reste à `r nb(c7$R2val[2])`. Le degré 3 fait un bond ($\Delta R^2 = `r nbm(c7$dR2[3])`$, $R^2$ de validation `r nb(c7$R2val[3])`), puis les degrés 4 et 5 n'apportent plus rien. Tous les indices convergent vers le degré 3, qui est celui de la population. Remarquez que le passage par le degré 2 pouvait tromper : sa courbe paraît plausible, et c'est seulement l'examen des résidus qui montre qu'il reste une structure.
+:::
+
+## Défi final --- Construire votre propre expérience
+
+Choisissez maintenant vous-même une population de degré 1 à 5. Fixez des coefficients, une étendue de $X$, une erreur, une taille d'échantillon et une graine. Avant de générer ou d'examiner les résultats, formulez une prédiction sur ce que vous pensez observer.
+
+Votre expérience doit modifier **une seule dimension principale** à la fois. Par exemple, vous pouvez étudier l'effet du bruit, de la taille d'échantillon, de l'étendue de $X$, du degré ajusté ou de la distance d'extrapolation.
+
+Consignez votre hypothèse avant la manipulation, les paramètres utilisés, les observations obtenues et votre conclusion. Si le résultat ne correspond pas à votre attente, ne changez pas les paramètres pour faire disparaître le résultat. Cherchez plutôt à expliquer pourquoi votre attente était incomplète. Le bouton **Sauver** permet de conserver les données de chaque condition (fichier CSV).
+
+Quelques idées pour commencer :
+
+- une population de degré 3 dont le coefficient quadratique est nul : les tests séquentiels retrouvent-ils le terme cubique?
+- une population de degré 4 observée sur $[-1 ; 1]$ : le terme $X^4$ est-il détectable?
+- le laboratoire 5 avec $n = 300$ : le degré 5 se distingue-t-il encore du degré 2?
+
+Cette dernière étape transforme RegPoly d'un outil de démonstration en véritable laboratoire de raisonnement statistique.
+
+## Bilan des compétences
+
+À l'issue de ces laboratoires, vous devriez être capable de :
+
+1. distinguer sans ambiguïté le degré de la relation de population et le degré du modèle ajusté;
+2. expliquer comment les coefficients façonnent une relation polynomiale sans interpréter isolément $\beta_1$ comme une pente constante;
+3. distinguer la structure de population, l'erreur aléatoire et la variabilité d'échantillonnage;
+4. expliquer pourquoi le $R^2$ d'entraînement ne peut pas diminuer lorsqu'on ajoute des termes;
+5. utiliser conjointement $R^2$, $R^2$ ajusté, écart-type résiduel, $\Delta R^2$ et $\Delta F$;
+6. reconnaître graphiquement un sous-ajustement à partir d'une structure résiduelle;
+7. expliquer pourquoi un $R^2$ élevé ne garantit pas une forme correctement spécifiée;
+8. utiliser une validation entraînement-validation sans appliquer mécaniquement un seuil à l'écart entre les deux performances, et préférer la validation croisée lorsque les données sont peu nombreuses;
+9. expliquer pourquoi un $R^2$ de validation peut être négatif;
+10. appliquer le principe de parcimonie lorsqu'une complexité supplémentaire n'apporte pas d'information convaincante;
+11. distinguer prédiction ponctuelle, intervalle de confiance et intervalle de prédiction;
+12. distinguer interpolation et extrapolation;
+13. expliquer pourquoi les polynômes de haut degré peuvent devenir instables hors de l'étendue observée;
+14. reconnaître qu'un intervalle statistique ne tient pas compte de toutes les conséquences d'une mauvaise spécification du modèle;
+15. construire une décision sur le degré du modèle à partir d'un ensemble convergent d'indices plutôt qu'à partir d'une seule statistique.
+
+Si certaines de ces compétences demeurent hésitantes, revenez au laboratoire correspondant et modifiez un seul paramètre à la fois. L'objectif n'est pas de mémoriser le comportement d'un scénario particulier, mais de comprendre les mécanismes suffisamment bien pour anticiper ce qui devrait se produire dans une nouvelle situation.

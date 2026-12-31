@@ -1,0 +1,265 @@
+# Prédiction, incertitude et extrapolation {#sec-prediction}
+
+```{r}
+#| include: false
+source("_common.R")
+L6 <- scenario(LAB[6]); m6 <- ajuster(L6$d, 3)
+p0 <- predire(m6, 0); p5 <- predire(m6, 5)
+v <- function(x) vraie_fonction(x, L6$b)
+se0 <- predict(m6, data.frame(x1 = 0), se.fit = TRUE)
+s6 <- summary(m6)$sigma; tq <- qt(0.975, df.residual(m6))
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de distinguer la valeur prédite, l'intervalle de confiance et l'intervalle de prédiction;
+- d'expliquer pourquoi l'intervalle de prédiction est toujours plus large, et pourquoi il ne se rétrécit pas indéfiniment quand $n$ augmente;
+- de décrire comment l'incertitude varie avec la position de $X$;
+- de distinguer interpolation et extrapolation, et d'expliquer pourquoi les polynômes de degré élevé extrapolent mal;
+- de reconnaître qu'un intervalle ne protège pas contre un modèle de mauvaise forme.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un intervalle mesure l'incertitude **à l'intérieur du modèle choisi**. Il ne dit rien de la validité du modèle lui-même. Dans la région des données, cette différence compte peu; hors de cette région, elle devient décisive.
+:::
+
+## Du modèle ajusté à la prédiction
+
+Une fois un modèle polynomial ajusté, il peut être utilisé pour estimer la valeur de $Y$ associée à une valeur donnée de $X$. Le calcul lui-même est simple : on remplace $X$ par la valeur d'intérêt dans l'équation estimée. L'interprétation est plus délicate, car les coefficients $b_j$ ont été estimés à partir d'un échantillon. La courbe ajustée n'est donc pas connue avec certitude.
+
+L'onglet **Prédiction** de RegPoly met cette incertitude au premier plan. Pour une valeur de $X$ choisie par l'étudiant, l'application présente la valeur prédite, un intervalle de confiance et un intervalle de prédiction. Ces trois résultats répondent à des questions différentes.
+
+Ce chapitre s'appuie sur le laboratoire 6 : une population **cubique**, $f(X) = 0{,}5X - 0{,}15X^2 + 0{,}2X^3$, observée sur $[-3 ; 3]$ avec $n = 150$, une erreur relative de 0,35 ($\sigma = `r nbm(L6$sigma)`$) et la graine 6606. Le modèle ajusté est de degré 3, le bon degré.
+
+## La valeur prédite
+
+Pour une valeur $X=x_0$, la prédiction ponctuelle est
+
+$$
+\widehat{Y}_0 = b_0+b_1x_0+b_2x_0^2+\cdots+b_dx_0^d.
+$$
+
+Cette valeur se trouve sur la courbe ajustée. Elle représente l'estimation de la moyenne conditionnelle $E(Y\mid X=x_0)$. Au centre des données, le laboratoire 6 donne $\widehat{Y}_0 = `r nbm(p0$fit)`$ pour $x_0 = 0$, alors que la vraie moyenne vaut 0.
+
+Il est important de ne pas interpréter $\widehat{Y}_0$ comme la valeur que prendra nécessairement une nouvelle observation. Même si la fonction moyenne de population était connue exactement, les observations individuelles continueraient à varier autour d'elle en raison de l'erreur aléatoire.
+
+Il existe donc deux sources d'incertitude à distinguer : l'incertitude sur la position de la **moyenne** et la variabilité des **observations individuelles** autour de cette moyenne.
+
+## L'intervalle de confiance
+
+L'intervalle de confiance affiché par RegPoly porte sur la moyenne de $Y$ pour une valeur donnée de $X$. Il répond à une question du type :
+
+*où se situe vraisemblablement la moyenne de $Y$ dans la population lorsque $X=x_0$?*
+
+Il s'écrit
+
+$$
+\widehat{Y}_0 \pm t_{1-\alpha/2;\,n-d-1}\;\text{ET}(\widehat{Y}_0),
+$$
+
+où $\text{ET}(\widehat{Y}_0)$ est l'erreur type de la valeur prédite. Au centre du laboratoire 6, $\text{ET}(\widehat{Y}_0) = `r nbm(se0$se.fit)`$ et l'intervalle de confiance à 95 % est $[`r nbm(p0$ic_bas)` ; `r nbm(p0$ic_haut)`]$. Il contient la vraie moyenne, 0.
+
+La largeur de cet intervalle reflète l'incertitude associée à l'estimation de la courbe moyenne. Cette incertitude n'est pas identique partout sur l'axe de $X$. Elle dépend de la quantité d'information disponible autour de $x_0$ et de la structure du modèle. Les données renseignent généralement mieux la courbe dans les régions où les valeurs de $X$ sont nombreuses et proches. L'incertitude augmente habituellement lorsqu'on s'approche des extrémités de l'étendue observée, et elle peut croître rapidement lorsqu'on s'en éloigne.
+
+Dans RegPoly, la bande correspondant à l'intervalle de confiance permet de voir cette incertitude autour de la courbe ajustée plutôt que de la réduire à deux nombres.
+
+## L'intervalle de prédiction
+
+L'intervalle de prédiction répond à une autre question :
+
+*où pourrait se situer une nouvelle observation individuelle de $Y$ lorsque $X=x_0$?*
+
+Une nouvelle observation dépend à la fois de l'incertitude sur la moyenne et de sa propre erreur aléatoire. L'intervalle de prédiction doit donc intégrer une source de variabilité supplémentaire :
+
+$$
+\operatorname{Var}(Y_{\text{nouveau}}-\widehat{Y}_0) = \operatorname{Var}(\widehat{Y}_0) + \sigma^2,
+$$
+
+où $\operatorname{Var}(\widehat{Y}_0)$ représente l'incertitude sur la moyenne estimée et $\sigma^2$ la variance résiduelle des observations autour de la fonction moyenne. En pratique, $\sigma$ est remplacé par l'écart-type résiduel $\hat\sigma$ :
+
+$$
+\widehat{Y}_0 \pm t_{1-\alpha/2;\,n-d-1}\sqrt{\text{ET}(\widehat{Y}_0)^2 + \hat\sigma^2}.
+$$
+
+Au centre du laboratoire 6, $\hat\sigma = `r nbm(s6)`$ domine largement $\text{ET}(\widehat{Y}_0) = `r nbm(se0$se.fit)`$ : l'intervalle de prédiction est $[`r nbm(p0$ip_bas)` ; `r nbm(p0$ip_haut)`]$, environ `r round((p0$ip_haut - p0$ip_bas) / (p0$ic_haut - p0$ic_bas))` fois plus large que l'intervalle de confiance.
+
+L'intervalle de prédiction est par conséquent toujours plus large que l'intervalle de confiance calculé au même niveau de confiance et pour la même valeur de $X$. Cette différence est conceptuellement importante. L'intervalle de confiance décrit notre incertitude concernant une **moyenne**; l'intervalle de prédiction décrit l'incertitude concernant une **observation individuelle future**.
+
+Elle a aussi une conséquence pratique. Quand $n$ augmente, $\text{ET}(\widehat{Y}_0)$ tend vers zéro et l'intervalle de confiance se rétrécit indéfiniment. L'intervalle de prédiction, lui, ne descend jamais sous environ $\pm 1{,}96\,\sigma$ : aucune quantité de données ne permet de prévoir l'erreur aléatoire d'une observation future.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+L'onglet **Prédiction** affiche la valeur prédite, l'intervalle de confiance et l'intervalle de prédiction (avec leurs largeurs), puis la **vraie moyenne** $E(Y \mid X)$, connue seulement parce que les données sont simulées, avec l'indication « dans l'IC » ou « hors de l'IC ». Le graphique montre les deux bandes : intervalle de confiance en bleu, intervalle de prédiction en rose, et la zone grise des données d'ajustement (@fig-app-pred-centre). Le niveau de confiance se règle de 80 % à 99 %.
+:::
+
+![Laboratoire 6, modèle cubique, prédiction en X = 0](images/app-prediction-centre.png){#fig-app-pred-centre}
+
+## Pourquoi les intervalles changent-ils avec X?
+
+Dans une régression, l'incertitude associée à la valeur ajustée dépend de la position de $x_0$ par rapport aux valeurs de $X$ utilisées pour estimer le modèle. Dans une régression polynomiale, cette dépendance peut devenir particulièrement prononcée. Une prédiction repose non seulement sur $x_0$, mais également sur $x_0^2$, $x_0^3$ et les autres puissances présentes dans le modèle. Lorsque $|x_0|$ augmente, les termes d'ordre élevé peuvent prendre rapidement des valeurs importantes, et l'imprécision de leurs coefficients se trouve amplifiée d'autant.
+
+La @fig-largeur-ic le montre pour le laboratoire 6. Dans la région des données, les modèles de degrés 3 et 5 ont des intervalles de confiance de largeur comparable. Au-delà, la largeur du modèle de degré 5 explose : à $X = 5$, elle est environ `r round(diff(unlist(predire(ajuster(L6$d, 5), 5)[c("ic_bas", "ic_haut")])) / (p5$ic_haut - p5$ic_bas))` fois celle du modèle cubique.
+
+```{r}
+#| label: fig-largeur-ic
+#| fig-cap: "Largeur de l'intervalle de confiance à 95 % selon X et le degré du modèle, laboratoire 6 (échelle logarithmique). La zone grise est l'étendue des données. La largeur croît vers les extrémités, puis très vite hors des données, d'autant plus vite que le degré est élevé."
+#| fig-height: 3.8
+xs <- seq(-5, 5, length.out = 400)
+d <- do.call(rbind, lapply(c(1, 2, 3, 5), function(k) { p <- predire(ajuster(L6$d, k), xs); data.frame(x = xs, l = p$ic_haut - p$ic_bas, degre = factor(k)) }))
+ggplot(d, aes(x, l, colour = degre)) + annotate("rect", xmin = -3, xmax = 3, ymin = 0, ymax = Inf, fill = "grey92") +
+  geom_line(linewidth = 1.1) + scale_colour_manual("Degré", values = COUL_DEG) +
+  scale_y_log10(labels = virgule, breaks = c(0.3, 1, 3, 10, 30, 100)) + scale_x_continuous(labels = virgule, breaks = -5:5) + labs(x = "X", y = "Largeur de l'IC à 95 %")
+```
+
+Ainsi, l'incertitude n'augmente pas nécessairement de façon régulière ou symétrique. Sa forme dépend du degré du modèle, de l'étendue et de la distribution des valeurs observées de $X$, ainsi que des relations entre les termes polynomiaux. Le graphique de RegPoly permet précisément d'observer cette géométrie de l'incertitude.
+
+## Interpolation et extrapolation
+
+Une distinction essentielle doit être faite entre **interpolation** et **extrapolation**.
+
+On parle d'interpolation lorsque la valeur de $X$ pour laquelle on souhaite prédire se situe à l'intérieur de l'étendue des valeurs utilisées pour ajuster le modèle. La prédiction est alors soutenue par des observations situées de part et d'autre ou à proximité de la valeur d'intérêt.
+
+On parle d'extrapolation lorsque la valeur de $X$ se trouve à l'extérieur de cette étendue. Le modèle est alors prolongé dans une région où aucune observation n'a directement servi à vérifier sa forme.
+
+L'extrapolation n'est pas automatiquement fausse. Le problème est que sa validité dépend d'une hypothèse beaucoup plus forte : la forme mathématique estimée à partir de la région observée doit continuer à s'appliquer au-delà de cette région. Cette hypothèse est rarement vérifiable à partir des données disponibles.
+
+## Pourquoi les polynômes sont-ils particulièrement dangereux en extrapolation?
+
+Le danger de l'extrapolation existe dans toute régression, mais les polynômes d'ordre élevé le rendent particulièrement visible. Considérons le terme $b_dX^d$. À l'intérieur de l'étendue observée, sa contribution peut être modérée. Lorsque $X$ s'éloigne de cette étendue, $X^d$ peut augmenter très rapidement en valeur absolue : en passant de $X = 3$ à $X = 5$, $X^3$ est multiplié par `r nb(125/27, 1)` et $X^5$ par `r nb(3125/243, 1)`. Un coefficient relativement petit peut alors exercer une influence considérable sur la prédiction.
+
+Deux modèles de degrés différents peuvent ainsi produire des courbes presque indistinguables dans la région où les données sont observées, puis diverger brutalement à l'extérieur de cette région (@fig-extrapolation).
+
+```{r}
+#| label: fig-extrapolation
+#| fig-cap: "Les cinq degrés ajustés au même échantillon (laboratoire 6, population cubique), prolongés jusqu'à X = ±5. Dans la zone grise, les degrés 3, 4 et 5 se confondent; hors de cette zone, ils divergent. Les degrés 1 et 2 sont incapables de suivre la vraie fonction (tirets) dès qu'on quitte le centre."
+#| fig-height: 4.4
+xs <- seq(-5, 5, length.out = 400)
+cr <- do.call(rbind, lapply(1:5, function(k) data.frame(x1 = xs, y = predict(ajuster(L6$d, k), data.frame(x1 = xs)), degre = factor(k))))
+ggplot() + annotate("rect", xmin = -3, xmax = 3, ymin = -Inf, ymax = Inf, fill = "grey92") +
+  geom_point(data = L6$d, aes(x1, y), colour = "grey55", size = 0.8) +
+  geom_line(data = cr, aes(x1, y, colour = degre), linewidth = 1) +
+  geom_line(data = data.frame(x1 = xs, y = v(xs)), aes(x1, y), linetype = 2, linewidth = 1, colour = "grey10") +
+  scale_colour_manual("Degré", values = COUL_DEG) + coord_cartesian(ylim = c(-40, 60)) +
+  scale_x_continuous(labels = virgule, breaks = -5:5) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Y")
+```
+
+C'est une leçon importante : **un excellent ajustement dans la région observée ne garantit pas un comportement raisonnable en extrapolation**.
+
+## L'incertitude ne corrige pas une mauvaise extrapolation
+
+Lorsqu'on extrapole, les intervalles de confiance et de prédiction s'élargissent souvent. Cette augmentation signale correctement une perte de précision statistique, mais elle ne résout pas le problème fondamental. Le @tbl-pred-x5 donne, pour chaque degré, la prédiction en $X = 5$ et son intervalle de confiance, à comparer à la vraie moyenne $E(Y \mid X = 5) = `r nbm(v(5), 2)`$.
+
+```{r}
+#| label: tbl-pred-x5
+#| tbl-cap: "Prédiction en X = 5 (extrapolation) selon le degré, laboratoire 6. Vraie moyenne : 23,75."
+pt <- do.call(rbind, lapply(1:5, function(k) { p <- predire(ajuster(L6$d, k), 5)
+  data.frame(`Degré` = paste0(k, " — ", NOMS_DEGRES[k]), `Ŷ` = nb(p$fit, 2), `IC à 95 %` = paste0("[", nb(p$ic_bas, 2), " ; ", nb(p$ic_haut, 2), "]"),
+    `Largeur` = nb(p$ic_haut - p$ic_bas, 2), `Vraie moyenne dans l'IC?` = if (v(5) >= p$ic_bas && v(5) <= p$ic_haut) "oui" else "non", check.names = FALSE) }))
+knitr::kable(pt, align = "lrrrc")
+```
+
+Trois situations se présentent. Les modèles de degrés 1 et 2, trop simples, produisent des intervalles **étroits et faux** : le modèle quadratique annonce une moyenne comprise entre `r nb(predire(ajuster(L6$d, 2), 5)$ic_bas, 1)` et `r nb(predire(ajuster(L6$d, 2), 5)$ic_haut, 1)`, très loin de la valeur vraie. Le modèle de bon degré produit un intervalle raisonnable qui contient la vérité. Les modèles trop complexes produisent des intervalles si larges qu'ils deviennent peu utiles; celui du degré 5 manque même la vraie moyenne de justesse.
+
+Les intervalles sont calculés sous l'hypothèse que la forme du modèle est correcte. Le @tbl-couverture le vérifie sur 500 échantillons : un intervalle à 95 % doit contenir la vraie moyenne dans environ 95 % des cas. C'est ce qui se produit pour tous les degrés au centre des données, et pour les modèles qui contiennent le terme cubique en extrapolation. Le modèle quadratique, lui, ne la contient **jamais** en $X = 5$.
+
+```{r}
+#| label: tbl-couverture
+#| tbl-cap: "Proportion des 500 échantillons (graines 1 à 500) dont l'IC à 95 % contient la vraie moyenne, population du laboratoire 6 (n = 150)"
+cov <- t(sapply(1:500, function(g) { d <- generer_donnees(150, L6$b, 0.35, -3, 3, g)
+  unlist(lapply(2:5, function(k) { m <- ajuster(d, k); sapply(c(0, 5), function(x) { p <- predire(m, x); v(x) >= p$ic_bas & v(x) <= p$ic_haut }) })) }))
+cm <- matrix(colMeans(cov), nrow = 2)
+knitr::kable(data.frame(`Degré ajusté` = paste0(2:5, " — ", NOMS_DEGRES[2:5]), `X = 0 (interpolation)` = paste0(nb(100 * cm[1, ], 1), " %"),
+  `X = 5 (extrapolation)` = paste0(nb(100 * cm[2, ], 1), " %"), check.names = FALSE), align = "lrr")
+```
+
+Avec des données réelles, la situation est plus grave encore : rien ne garantit que le phénomène suive une forme polynomiale au-delà de la région observée. Si le véritable phénomène cesse de suivre le polynôme estimé, l'intervalle peut être mathématiquement correct pour le modèle tout en étant peu pertinent pour la réalité. Dans RegPoly, la population est un polynôme partout; c'est une situation plus favorable que la plupart des cas réels.
+
+Autrement dit, un intervalle large indique que l'estimation est imprécise **à l'intérieur du modèle choisi**. Il ne mesure pas toute l'incertitude concernant la validité du modèle lui-même. C'est pourquoi RegPoly affiche explicitement un avertissement lorsque la valeur demandée se trouve hors de l'étendue des données utilisées pour l'ajustement.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Dès que $X$ sort de l'étendue des données d'ajustement, un bandeau jaune signale l'extrapolation (@fig-app-pred-extra). Le tableau placé sous le graphique donne la même prédiction pour les cinq degrés, avec leurs intervalles, et rappelle la vraie moyenne (@fig-app-pred-degres) : c'est l'équivalent interactif du @tbl-pred-x5.
+:::
+
+![Laboratoire 6, modèle cubique, prédiction en X = 5](images/app-prediction-extrapolation.png){#fig-app-pred-extra}
+
+![La même prédiction selon le degré du modèle](images/app-prediction-degres.png){#fig-app-pred-degres}
+
+## Le degré du modèle influence la prédiction
+
+Le choix du degré ne modifie pas seulement la qualité d'ajustement dans l'échantillon. Il détermine également la manière dont la courbe se prolonge vers de nouvelles valeurs de $X$. Un modèle linéaire prolonge une droite. Un modèle quadratique prolonge une parabole. Un modèle cubique ou d'ordre supérieur peut changer beaucoup plus rapidement de direction et d'amplitude.
+
+Cette propriété donne une autre raison d'éviter les termes polynomiaux inutiles. Un terme qui produit très peu d'effet dans la région centrale des données peut devenir dominant lorsqu'on extrapole. Dans le laboratoire 6, les coefficients de $X^4$ et $X^5$ du modèle de degré 5 sont minuscules, mais ils font passer la prédiction en $X = 5$ de `r nb(p5$fit, 1)` (degré 3) à `r nb(predire(ajuster(L6$d, 5), 5)$fit, 1)` (degré 5).
+
+La parcimonie discutée au chapitre précédent possède donc une conséquence directement prédictive : lorsque plusieurs modèles représentent raisonnablement bien les observations, une complexité non justifiée peut rendre le comportement hors de l'échantillon beaucoup plus instable.
+
+## Laboratoire
+
+**Une première expérience de prédiction.** Chargez le laboratoire 6 (population cubique, modèle cubique) et ouvrez l'onglet **Prédiction**.
+
+1. **(App)** Entrez $X = 0$. Notez la valeur prédite et comparez la largeur de l'intervalle de confiance et de l'intervalle de prédiction.
+2. **(App)** Déplacez $X$ vers 2,5, puis 3. Comment évoluent les deux largeurs? L'intervalle de prédiction reste-t-il plus large?
+
+**Franchir la frontière des données.**
+
+3. **(App)** Entrez $X = 4$, puis $X = 5$. Que signale l'application? La vraie moyenne est-elle dans l'intervalle de confiance?
+4. **(App)** Toujours en $X = 5$, consultez le tableau des cinq degrés. Quels modèles se trompent avec assurance? Lesquels sont honnêtes mais peu utiles?
+
+**Une expérience volontairement risquée.**
+
+5. **(App)** En $X = 5$ et avec le modèle de degré 5, cliquez plusieurs fois sur **Nouvel échantillon**. Comment varie la prédiction? Comparez avec le modèle de degré 3.
+6. **(Réflexion)** Pourquoi l'intervalle de prédiction ne pourrait-il pas devenir aussi étroit que l'on veut, même avec $n = 1\,000$?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+```{r}
+#| include: false
+p25 <- predire(m6, 2.5); p3 <- predire(m6, 3); p4 <- predire(m6, 4)
+w <- function(p, a, b) nb(p[[b]] - p[[a]], 2)
+```
+1. $\widehat{Y} = `r nbm(p0$fit)`$; IC de largeur `r w(p0, "ic_bas", "ic_haut")`, IP de largeur `r w(p0, "ip_bas", "ip_haut")`.
+2. En $X = 2{,}5$ : IC de largeur `r w(p25, "ic_bas", "ic_haut")`, IP de largeur `r w(p25, "ip_bas", "ip_haut")`. En $X = 3$ : `r w(p3, "ic_bas", "ic_haut")` et `r w(p3, "ip_bas", "ip_haut")`. L'intervalle de confiance s'élargit nettement; l'intervalle de prédiction beaucoup moins, car il est dominé par $\hat\sigma$. Il reste toujours le plus large.
+3. Un avertissement d'extrapolation. En $X = 4$ : $\widehat{Y} = `r nbm(p4$fit, 2)`$, IC $[`r nbm(p4$ic_bas, 2)` ; `r nbm(p4$ic_haut, 2)`]$, vraie moyenne `r nb(v(4), 2)` : dans l'IC. En $X = 5$ : IC $[`r nbm(p5$ic_bas, 2)` ; `r nbm(p5$ic_haut, 2)`]$, vraie moyenne `r nb(v(5), 2)` : dans l'IC.
+4. Voir le @tbl-pred-x5. Les degrés 1 et 2 se trompent avec des intervalles étroits; les degrés 4 et 5 ont des intervalles très larges.
+5. La prédiction du modèle de degré 5 varie énormément d'un échantillon à l'autre; celle du modèle cubique reste autour de la vraie valeur, 23,75. Les petites différences de coefficients sont amplifiées par $5^4$ et $5^5$.
+6. Parce qu'il inclut la variabilité $\sigma^2$ d'une observation individuelle, qui ne diminue pas avec $n$. Seule la part due à l'estimation de la moyenne disparaît.
+:::
+
+## Prédire avec prudence
+
+Une bonne pratique consiste à poser plusieurs questions avant d'interpréter une prédiction polynomiale :
+
+- La valeur de $X$ se situe-t-elle dans la région couverte par les données?
+- Le modèle représente-t-il correctement la structure observée?
+- Son degré est-il réellement justifié?
+- L'objectif porte-t-il sur la moyenne de $Y$ ou sur une observation individuelle?
+- Quelle est l'ampleur de l'incertitude?
+
+Ces questions sont plus importantes qu'une lecture mécanique des bornes d'un intervalle. Dans la région observée, une prédiction peut être bien soutenue par les données même si elle demeure incertaine. En extrapolation, une valeur numérique très précise en apparence peut au contraire reposer sur une hypothèse fragile concernant la poursuite de la forme du modèle.
+
+::: {.callout-important title="À retenir"}
+- La valeur prédite estime la moyenne de $Y$ en $x_0$. L'intervalle de confiance décrit l'incertitude sur cette moyenne; l'intervalle de prédiction, plus large, ajoute la variabilité $\sigma^2$ d'une observation future et ne se rétrécit jamais sous $\pm 1{,}96\,\sigma$ environ.
+- L'incertitude varie selon la position de $X$ et augmente vite hors de la région des données, d'autant plus vite que le degré est élevé.
+- Un modèle trop simple extrapole avec des intervalles **étroits et faux**; un modèle trop complexe, avec des intervalles **larges et peu utiles**.
+- Les intervalles supposent que la forme du modèle est correcte : ils ne mesurent pas le risque de l'extrapolation elle-même.
+- Le dernier chapitre transforme ces principes en scénarios guidés : sous-ajustement, complexité inutile, bruit, instabilité et extrapolation.
+:::
+
+## Quiz
+
+1. L'intervalle de prédiction est plus large que l'intervalle de confiance parce qu'il :
+   a) utilise un niveau de confiance plus élevé; b) ajoute la variabilité d'une observation individuelle.
+2. Quand $n$ devient très grand, l'intervalle de confiance :
+   a) tend vers une largeur nulle; b) tend vers $\pm 1{,}96\,\sigma$.
+3. Un modèle quadratique ajusté à une population cubique, utilisé en $X = 5$ alors que les données couvrent $[-3 ; 3]$, produit :
+   a) un intervalle large qui contient la vérité; b) un intervalle étroit qui peut l'exclure.
+4. Les modèles de degrés 3 et 5 donnent des courbes presque identiques sur $[-3 ; 3]$. En $X = 5$ :
+   a) leurs prédictions seront aussi presque identiques; b) elles peuvent différer fortement.
+5. Un intervalle à 95 % calculé en extrapolation avec le bon degré :
+   a) mesure toute l'incertitude de la prédiction; b) suppose que la forme du modèle reste valide hors des données.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **a.** C'est l'intervalle de prédiction qui ne descend pas sous $\pm 1{,}96\,\sigma$.
+3. **b.** Voir le @tbl-pred-x5.
+4. **b.**
+5. **b.**
+:::

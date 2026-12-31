@@ -1,0 +1,291 @@
+# Ajuster et comparer les modèles polynomiaux {#sec-ajuster}
+
+```{r}
+#| include: false
+source("_common.R")
+sse <- sapply(1:5, function(k) sum(resid(ajuster(fr_d, k))^2))
+sst <- sum((fr_d$y - mean(fr_d$y))^2)
+n_fr <- nrow(fr_d)
+L5 <- scenario(LAB[5])
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- d'expliquer ce que minimisent les moindres carrés et pourquoi le $R^2$ ne peut pas diminuer quand on ajoute un terme;
+- de calculer et d'interpréter le $R^2$, le $R^2$ ajusté et l'écart-type résiduel;
+- de lire le tableau **Comparaison des degrés polynomiaux** : $\Delta R^2$, $\Delta F$ et $p(\Delta F)$;
+- de distinguer signification statistique et importance d'un gain;
+- de comparer coefficients estimés et coefficients vrais.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Sur les données d'entraînement, un modèle plus complexe s'ajuste **toujours** au moins aussi bien. La question n'est donc jamais « le $R^2$ augmente-t-il? », mais « le gain est-il assez grand, et assez réel, pour justifier le terme supplémentaire? ».
+:::
+
+## Du modèle de population au modèle ajusté
+
+Une fois l'échantillon généré, la situation devient semblable à celle rencontrée avec des données réelles : l'analyste dispose d'observations de $X$ et de $Y$ et doit choisir une forme de modèle. Dans RegPoly, nous conservons toutefois un avantage décisif : la fonction de population qui a généré les données demeure connue et peut être affichée. Il devient ainsi possible de comparer directement la relation vraie et la relation estimée.
+
+Pour un degré ajusté $d$, le modèle estimé s'écrit
+
+$$
+\widehat{Y} = b_0+b_1X+b_2X^2+\cdots+b_dX^d,
+$$
+
+où les coefficients $b_0,\ldots,b_d$ sont estimés à partir de l'échantillon. Ils ne sont pas les coefficients de population $\beta_0,\ldots,\beta_d$, même lorsque le degré du modèle ajusté est identique au degré de la population. Les $b_j$ varient d'un échantillon à l'autre parce qu'ils sont soumis à l'erreur d'échantillonnage.
+
+Cette distinction est fondamentale dans RegPoly. Modifier le **degré du modèle ajusté** ne modifie pas les données : on demande simplement à plusieurs modèles de complexité différente d'expliquer le même échantillon. C'est cette comparaison à données constantes qui permet d'étudier correctement ce que produit l'ajout d'un terme polynomial.
+
+## Que signifie « meilleur ajustement »?
+
+Les moindres carrés choisissent les coefficients qui minimisent la somme des carrés des résidus,
+
+$$
+SSE=\sum_{i=1}^{n}(Y_i-\widehat{Y}_i)^2.
+$$
+
+Chaque résidu est la distance verticale entre une observation et la courbe ajustée (@fig-sse). Pour le fil rouge, la droite laisse $SSE = `r nbm(sse[1], 1)`$; la parabole, seulement $SSE = `r nbm(sse[2], 1)`$.
+
+```{r}
+#| label: fig-sse
+#| fig-cap: "Les résidus du fil rouge (segments gris) pour la droite et la parabole. Les moindres carrés choisissent, pour chaque forme, la courbe qui rend la somme des carrés de ces segments la plus petite possible."
+#| fig-height: 3.6
+xs <- seq(-3, 3, length.out = 200)
+d <- do.call(rbind, lapply(1:2, function(k) { m <- ajuster(fr_d, k)
+  data.frame(fr_d, yhat = fitted(m), mod = paste0(c("Droite", "Parabole")[k], " : SSE = ", virgule(round(sse[k], 1)))) }))
+cr <- do.call(rbind, lapply(1:2, function(k) data.frame(x1 = xs, y = predict(ajuster(fr_d, k), data.frame(x1 = xs)),
+  mod = paste0(c("Droite", "Parabole")[k], " : SSE = ", virgule(round(sse[k], 1))))))
+ggplot(d, aes(x1, y)) + geom_segment(aes(xend = x1, yend = yhat), colour = "grey60", linewidth = 0.4) +
+  geom_point(colour = "#3498db", size = 1.1) + geom_line(data = cr, colour = ROUGE, linewidth = 1.1) +
+  facet_wrap(~mod) + scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Y")
+```
+
+Lorsqu'on ajoute un terme polynomial à un modèle, le modèle précédent est contenu dans le nouveau. Un modèle quadratique contient le modèle linéaire comme cas particulier lorsque le coefficient de $X^2$ vaut zéro; un modèle cubique contient à son tour le modèle quadratique lorsque le coefficient de $X^3$ vaut zéro.
+
+Il en découle une propriété importante : sur les données utilisées pour l'estimation, ajouter un terme ne peut pas augmenter la somme des carrés des résidus. Au pire, les moindres carrés donnent au nouveau coefficient la valeur zéro et retrouvent le modèle précédent. Pour le fil rouge, $SSE$ passe de `r nb(sse[2], 2)` (degré 2) à `r nb(sse[3], 2)` (degré 3), puis à `r nb(sse[5], 2)` (degré 5), alors que la population est quadratique. Le $R^2$ ordinaire ne peut donc pas diminuer lorsque le degré augmente.
+
+Cette amélioration mécanique ne suffit pas à justifier le modèle plus complexe. La vraie question est plutôt : **l'amélioration est-elle assez importante pour que le terme supplémentaire apporte une information utile?**
+
+## Le coefficient de détermination
+
+Le coefficient de détermination compare la variation résiduelle à la variation totale de $Y$ :
+
+$$
+R^2 = 1-\frac{SSE}{SST}, \qquad SST=\sum_{i=1}^{n}(Y_i-\bar{Y})^2.
+$$
+
+Pour le fil rouge, $SST = `r nbm(sst, 1)`$. La droite obtient $R^2 = 1 - `r nbm(sse[1], 1)`/`r nbm(sst, 1)` = `r nbm(fr_cmp$R2[1])`$; la parabole, $R^2 = 1 - `r nbm(sse[2], 1)`/`r nbm(sst, 1)` = `r nbm(fr_cmp$R2[2])`$.
+
+Un $R^2$ élevé signifie que les valeurs ajustées reproduisent une grande partie de la variation observée de $Y$ dans l'échantillon. Il ne signifie pas automatiquement que le degré choisi est correct, que la forme du modèle est adéquate ou que les prédictions se généraliseront bien.
+
+Cette prudence est particulièrement importante en régression polynomiale. Un modèle de degré trop faible peut parfois obtenir un $R^2$ élevé tout en laissant une structure systématique dans les résidus (le laboratoire 3 en donne un exemple : une droite y obtient $R^2 \approx 0{,}86$ face à une population cubique). À l'inverse, un terme supplémentaire peut augmenter légèrement le $R^2$ simplement parce qu'il donne au modèle davantage de liberté pour s'adapter aux observations.
+
+Le chapitre 2 fournit d'ailleurs un repère : le vrai modèle obtient, dans un grand échantillon, un $R^2$ voisin de $1/(1 + \text{erreur}^2)$, soit `r nb(1/1.09)` pour le fil rouge. Un $R^2$ nettement supérieur à cette valeur ne peut venir que de l'adaptation au bruit de l'échantillon. Avec des données réelles, ce plafond est inconnu : on ne sait jamais si un $R^2$ de 0,60 est « faible » ou s'il approche déjà le maximum possible.
+
+RegPoly présente donc le $R^2$ comme un indicateur descriptif de l'ajustement, et non comme un verdict sur la qualité du modèle.
+
+## Le R² ajusté
+
+Le $R^2$ ajusté tient compte du nombre de paramètres estimés :
+
+$$
+R^2_{\text{aj}} = 1-(1-R^2)\,\frac{n-1}{n-p-1},
+$$
+
+où $n$ est la taille de l'échantillon et $p$ le nombre de prédicteurs, sans compter la constante (en régression polynomiale, $p = d$).
+
+Contrairement au $R^2$ ordinaire, le $R^2$ ajusté peut diminuer lorsqu'un nouveau terme est ajouté. Cette diminution indique que le gain de $R^2$ n'est pas suffisant pour compenser la complexité supplémentaire selon ce critère. Dans le fil rouge, le $R^2$ ajusté culmine au degré 2 (`r nb(fr_cmp$R2aj[2])`) puis diminue légèrement : `r nb(fr_cmp$R2aj[3])`, `r nb(fr_cmp$R2aj[4])`, `r nb(fr_cmp$R2aj[5])`.
+
+Le $R^2$ ajusté est donc utile pour comparer des modèles de complexité différente, mais il ne doit pas davantage être interprété comme une règle automatique de sélection. Ses écarts sont souvent minimes, et il pénalise la complexité de façon modérée : il retient parfois un terme superflu. Il complète les autres informations disponibles : forme de la courbe, résidus, importance du gain d'ajustement et performance sur des données réservées.
+
+## L'écart-type résiduel et l'échelle des erreurs
+
+RegPoly affiche également l'**écart-type résiduel**, qui résume l'importance typique des écarts entre les observations et les valeurs ajustées :
+
+$$
+\hat\sigma = \sqrt{\frac{SSE}{n-p-1}}.
+$$
+
+C'est l'estimation, par le modèle, de l'écart-type $\sigma$ de l'erreur aléatoire. Dans RegPoly, la valeur vraie est connue et s'affiche sous l'indicateur. Pour le fil rouge, la droite donne $\hat\sigma = `r nbm(fr_cmp$sigma[1])`$, plus de trois fois la valeur vraie $\sigma = `r nbm(FR$sigma)`$ : la courbure ignorée est comptée comme de l'erreur. La parabole donne $\hat\sigma = `r nbm(fr_cmp$sigma[2])`$, du même ordre que la valeur vraie.
+
+::: {.callout-note title="Écart-type résiduel ou RMSE?"}
+Les deux termes désignent des quantités voisines. Le **RMSE** (*root mean squared error*) se calcule habituellement en divisant par $n$ : $\sqrt{SSE/n}$. L'écart-type résiduel divise par les degrés de liberté $n-p-1$, ce qui corrige le fait que les résidus d'entraînement sont un peu trop petits. RegPoly réserve l'étiquette **RMSE** à l'erreur calculée sur des observations de **validation** (chapitre 4), qui n'ont pas servi à l'estimation.
+:::
+
+Contrairement au $R^2$, l'écart-type résiduel est exprimé dans les unités de $Y$. Cette propriété le rend souvent intuitif : un écart-type résiduel de 2 signifie que les erreurs d'ajustement sont typiquement de l'ordre de deux unités de $Y$, alors que la signification pratique d'un $R^2$ dépend davantage du contexte.
+
+Il n'existe toutefois pas de seuil universel de « bon » ajustement. Une erreur de 2 unités peut être négligeable pour une variable et considérable pour une autre. C'est pourquoi les indicateurs numériques de RegPoly sont volontairement présentés sans code de couleur indiquant automatiquement qu'un résultat est bon ou mauvais.
+
+## Mesurer le gain apporté par un degré supplémentaire
+
+Le tableau **Comparaison des degrés polynomiaux** ajuste successivement les modèles linéaire, quadratique, cubique, et ainsi de suite jusqu'au degré choisi. Cette organisation permet de mesurer ce qui est gagné à chaque étape (@tbl-hierarchie).
+
+```{r}
+#| label: tbl-hierarchie
+#| tbl-cap: "Comparaison des degrés pour le fil rouge (population quadratique, n = 120)"
+knitr::kable(data.frame(`Degré` = fr_cmp$nom, `R²` = nb(fr_cmp$R2), `R² ajusté` = nb(fr_cmp$R2aj), `ET résiduel` = nb(fr_cmp$sigma),
+  `ΔR²` = nb(fr_cmp$dR2), `ΔF` = nb(fr_cmp$F, 2), `p(ΔF)` = fmt_p(fr_cmp$p), check.names = FALSE), align = "lrrrrrr")
+```
+
+Si $R^2_d$ désigne le coefficient de détermination du modèle de degré $d$, le gain associé à l'ajout du terme d'ordre $d$ est
+
+$$
+\Delta R^2 = R^2_d-R^2_{d-1}.
+$$
+
+Dans le fil rouge, l'ajout de $X^2$ procure
+
+$$
+\Delta R^2 = `r nbm(fr_cmp$R2[2])` - `r nbm(fr_cmp$R2[1])` = `r nbm(fr_cmp$dR2[2])`.
+$$
+
+Le modèle quadratique explique donc environ `r round(100 * fr_cmp$dR2[2])` points de pourcentage supplémentaires de la variation observée de $Y$. Les termes suivants ajoutent chacun moins de 0,001. Cette quantité renseigne sur l'ampleur du gain, mais elle ne dit pas à elle seule si ce gain est suffisamment grand relativement à la variabilité résiduelle pour être statistiquement détectable.
+
+## Le test de variation de F
+
+Lorsque deux modèles sont emboîtés, on peut tester si la réduction de l'erreur obtenue par le modèle plus complexe est suffisamment importante pour rejeter l'hypothèse selon laquelle le ou les nouveaux coefficients sont nuls dans la population.
+
+Pour deux modèles emboîtés, un modèle réduit $R$ et un modèle complet $C$, le test s'écrit
+
+$$
+F = \frac{(SSE_R-SSE_C)/(df_R-df_C)}{SSE_C/df_C},
+$$
+
+où $df$ désigne les degrés de liberté résiduels ($n - p - 1$). Dans RegPoly, les modèles successifs diffèrent d'un seul terme, donc $df_R - df_C = 1$. Pour le passage du degré 1 au degré 2 dans le fil rouge :
+
+$$
+\Delta F = \frac{(`r nbm(sse[1], 2)` - `r nbm(sse[2], 2)`)/1}{`r nbm(sse[2], 2)`/`r n_fr - 3`} = `r nbm(fr_cmp$F[2], 1)`, \qquad p `r pvm(fr_cmp$p[2])`.
+$$
+
+Le passage du degré 2 au degré 3 teste la contribution supplémentaire du terme $X^3$ une fois $X$ et $X^2$ déjà présents : $\Delta F = `r nbm(fr_cmp$F[3], 2)`$, $p `r pvm(fr_cmp$p[3])`$. Rien n'indique que $X^3$ apporte quoi que ce soit, ce qui est exact : la population est quadratique.
+
+Le tableau présente cette comparaison sous la forme $\Delta F$ et $p(\Delta F)$. Une petite valeur $p$ indique que l'amélioration observée serait difficile à attribuer uniquement au hasard si le terme ajouté n'apportait réellement rien dans la population.
+
+### Signification statistique et importance
+
+Il faut néanmoins distinguer **signification statistique** et **importance de l'amélioration**. Avec un grand échantillon, un très petit $\Delta R^2$ peut devenir statistiquement significatif. Le @tbl-n-signif l'illustre avec une population presque quadratique, à laquelle on a ajouté un terme cubique minuscule ($\beta_3 = 0{,}03$).
+
+```{r}
+#| label: tbl-n-signif
+#| tbl-cap: "Test du terme X³ pour f(X) = 0,4X + 0,6X² + 0,03X³ (erreur 0,30, graine 2202) : un gain d'ampleur semblable devient très significatif quand n augmente"
+b3 <- coefs_population(3, 0.4, 0.6, 0.03)
+tn <- do.call(rbind, lapply(c(50, 200, 1000, 5000), function(n) { c3 <- comparer_degres(generer_donnees(n, b3, 0.3, -3, 3, 2202), 3)
+  data.frame(n = format(n, big.mark = " "), `ΔR² (X³)` = nb(c3$dR2[3], 4), `ΔF` = nb(c3$F[3], 1), `p(ΔF)` = fmt_p(c3$p[3]), check.names = FALSE) }))
+knitr::kable(tn, align = "rrrr")
+```
+
+Le terme cubique existe bel et bien dans la population, mais il n'explique qu'environ un demi-point de pourcentage de la variation de $Y$. Avec 50 observations, il n'atteint pas le seuil conventionnel; avec 5 000, sa valeur $p$ devient astronomiquement petite, sans que le gain ait grandi. À l'inverse, dans un petit échantillon bruité, une amélioration potentiellement intéressante peut ne pas atteindre un seuil conventionnel.
+
+Un test significatif peut même désigner un terme qui n'existe pas. Dans le laboratoire 5 (population quadratique, $n = `r L5$L$n`$, erreur 0,55), le passage au degré 5 donne $\Delta R^2 = `r nbm(L5$cmp$dR2[5])`$ et $p `r pvm(L5$cmp$p[5])`$ : avec un seuil de 5 %, on retiendrait un terme $X^5$ absent de la population. En effectuant plusieurs tests successifs, la probabilité d'au moins un faux positif augmente. Il est donc préférable de lire conjointement $\Delta R^2$, $\Delta F$, la valeur $p$ et les diagnostics graphiques, et de confirmer sur des données réservées (chapitre 4).
+
+## Pourquoi le premier modèle n'a-t-il pas de ΔF?
+
+Dans le tableau de RegPoly, la ligne du modèle linéaire ne contient pas de $\Delta F$ ni de valeur $p(\Delta F)$ (un tiret « — » les remplace). Ce n'est pas une donnée manquante au sens statistique : il n'existe simplement aucun modèle polynomial de degré inférieur présenté dans le tableau auquel comparer le modèle linéaire.
+
+Le $\Delta R^2$ de cette première ligne correspond au $R^2$ du modèle linéaire lui-même, c'est-à-dire au gain par rapport au modèle constant $\widehat{Y} = \bar{Y}$. À partir du modèle quadratique, chaque ligne mesure ensuite le gain par rapport à la ligne précédente.
+
+Cette lecture séquentielle est importante. Le test associé au terme cubique ne demande pas si un modèle cubique est « significatif en général »; il demande si l'ajout de $X^3$ améliore le modèle qui contient déjà $X$ et $X^2$.
+
+## Coefficients estimés et coefficients vrais
+
+Le tableau des coefficients de RegPoly comprend une colonne **Valeur vraie β**, disponible seulement parce que les données sont simulées. Le @tbl-coef-vrais compare les estimations du fil rouge pour les modèles de degré 2 et 3.
+
+```{r}
+#| label: tbl-coef-vrais
+#| tbl-cap: "Coefficients estimés (erreur type) et valeurs vraies, fil rouge"
+s2 <- summary(fr_m2)$coefficients; s3 <- summary(fr_m3)$coefficients
+f <- function(s, k) if (k <= nrow(s)) paste0(nb(s[k, 1]), " (", nb(s[k, 2]), ")") else "—"
+knitr::kable(data.frame(Terme = NOMS_TERMES[1:4], `Valeur vraie β` = nb(c(0, 0.4, 0.6, 0), 2),
+  `Degré 2 : b (ET)` = sapply(1:4, f, s = s2), `Degré 3 : b (ET)` = sapply(1:4, f, s = s3), check.names = FALSE), align = "lrrr")
+```
+
+Deux constats ressortent. D'abord, le modèle de bon degré estime bien les coefficients : les écarts aux valeurs vraies sont de l'ordre d'une erreur type. Ensuite, le terme superflu $X^3$ a un coût : son estimation est proche de zéro, comme il se doit, mais l'erreur type de $b_1$ est multipliée par `r nb(s3[2, 2] / s2[2, 2], 1)`. La raison est la forte corrélation entre $X$ et $X^3$ (environ 0,92 quand $X$ est uniforme sur un intervalle centré en zéro) : les deux termes se disputent la même information sur la pente. Un modèle trop complexe ne s'ajuste pas moins bien, mais il estime moins précisément.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Sous le graphique de l'onglet **Application**, l'équation estimée s'affiche en rouge, suivie du tableau des coefficients (estimation, erreur type, $t$, $p$, valeur vraie) et du tableau **Comparaison des degrés polynomiaux**, qui contient une ligne par degré jusqu'au degré ajusté (@fig-app-tableaux). Les indicateurs en haut de l'onglet donnent le $R^2$, le $R^2$ ajusté et l'écart-type résiduel, avec la valeur vraie de $\sigma$ en petit caractère (@fig-app-lin-quad).
+:::
+
+![Équation, coefficients et comparaison des degrés pour le fil rouge, modèle cubique](images/app-tableaux.png){#fig-app-tableaux}
+
+## Comparer la vraie fonction et la courbe ajustée
+
+La simulation offre un diagnostic que l'on ne possède normalement pas avec des données réelles : la vraie fonction peut être superposée à la courbe estimée (@fig-app-lin-quad).
+
+::: {#fig-app-lin-quad layout-ncol="2"}
+![Degré 1](images/app-lineaire.png){#fig-app-lineaire}
+
+![Degré 2](images/app-quadratique.png){#fig-app-quadratique}
+
+Le fil rouge dans l'onglet **Application** : courbe ajustée (rouge) et vraie fonction (tirets). Le texte sous le graphique compare le degré ajusté au degré de la population.
+:::
+
+Lorsque le degré ajusté est trop faible, la courbe estimée est contrainte à une forme incapable de reproduire certaines caractéristiques de la population. Une droite ne peut pas créer une courbure; une parabole ne peut pas reproduire toutes les formes possibles d'un polynôme cubique.
+
+Lorsque le degré ajusté correspond au degré de la population, la forme estimée peut s'approcher de la vraie fonction, mais elle ne la reproduira pas nécessairement exactement. L'erreur aléatoire et la taille finie de l'échantillon entraînent des différences entre coefficients vrais et coefficients estimés.
+
+Enfin, lorsque le degré ajusté dépasse celui de la population, les termes supplémentaires peuvent s'adapter à des irrégularités particulières de l'échantillon. La courbe peut alors devenir plus complexe sans que cette complexité corresponde à une structure réelle de la population (@fig-surajustement).
+
+```{r}
+#| label: fig-surajustement
+#| fig-cap: "Laboratoire 5 (population quadratique, n = 80, erreur 0,55). Le modèle de degré 5 (bleu) suit des irrégularités de l'échantillon, surtout aux extrémités, là où les observations sont rares; le modèle de degré 2 (rouge) reste proche de la vraie fonction (tirets)."
+#| fig-height: 4
+xs <- seq(-3, 3, length.out = 300)
+cr <- rbind(data.frame(x1 = xs, y = predict(ajuster(L5$d, 2), data.frame(x1 = xs)), mod = "Degré 2"),
+            data.frame(x1 = xs, y = predict(ajuster(L5$d, 5), data.frame(x1 = xs)), mod = "Degré 5"),
+            data.frame(x1 = xs, y = vraie_fonction(xs, L5$b), mod = "Vraie fonction"))
+ggplot(L5$d, aes(x1, y)) + geom_point(colour = "grey55", size = 1.2) +
+  geom_line(data = cr, aes(colour = mod, linetype = mod), linewidth = 1.1) +
+  scale_colour_manual(NULL, values = c("Degré 2" = ROUGE, "Degré 5" = "#2471a3", "Vraie fonction" = "grey10")) +
+  scale_linetype_manual(NULL, values = c("Degré 2" = 1, "Degré 5" = 1, "Vraie fonction" = 2)) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Y")
+```
+
+La case **Vraie fonction** du panneau **3. Modèle ajusté** permet de passer progressivement de la situation privilégiée de la simulation à celle de l'analyse réelle. Une fois la vraie fonction masquée, il faut apprendre à juger le modèle à partir des informations auxquelles un analyste aurait réellement accès.
+
+## Laboratoire
+
+Chargez le laboratoire 2 (le fil rouge). La graine est fixée : l'échantillon ne changera pas.
+
+1. **(App)** Ajustez d'abord un modèle linéaire. Notez le $R^2$, le $R^2$ ajusté et l'écart-type résiduel, puis comparez la droite à la vraie fonction.
+2. **(App)** Passez au modèle quadratique sans modifier aucun paramètre de population ou d'échantillon. Que deviennent l'écart-type résiduel et la ligne « Quadratique » du tableau de comparaison?
+3. **(App)** Ajoutez un terme cubique alors que la population demeure quadratique. Le $R^2$ diminue-t-il? Le $R^2$ ajusté s'améliore-t-il? Que devient l'erreur type de $b_1$?
+4. **(Calcul)** Vérifiez le $R^2$ ajusté du modèle quadratique à partir de $R^2 = `r nb(fr_cmp$R2[2], 4)`$, $n = 120$ et $p = 2$.
+5. **(Réflexion)** Le laboratoire 5 donne $p `r pvm(L5$cmp$p[5])`$ pour le terme $X^5$. Faut-il conclure que la population est de degré 5?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. $R^2 = `r nbm(fr_cmp$R2[1])`$, $R^2_{\text{aj}} = `r nbm(fr_cmp$R2aj[1])`$, $\hat\sigma = `r nbm(fr_cmp$sigma[1])`$ pour $\sigma = `r nbm(FR$sigma)`$. La droite manque toute la courbure : elle sous-estime $Y$ aux deux extrémités et le surestime au centre.
+2. $\hat\sigma$ tombe à `r nb(fr_cmp$sigma[2])`, proche de la valeur vraie. La ligne « Quadratique » affiche $\Delta R^2 = `r nbm(fr_cmp$dR2[2])`$ et $\Delta F = `r nbm(fr_cmp$F[2], 2)`$ ($p < 0{,}001$).
+3. Le $R^2$ ne diminue pas (il passe de `r nb(fr_cmp$R2[2], 4)` à `r nb(fr_cmp$R2[3], 4)`), mais le $R^2$ ajusté baisse (`r nb(fr_cmp$R2aj[2])` → `r nb(fr_cmp$R2aj[3])`) et $p(\Delta F) = `r nbm(fr_cmp$p[3])`$. L'erreur type de $b_1$ passe de `r nb(s2[2, 2])` à `r nb(s3[2, 2])`.
+4. $1 - (1 - `r nbm(fr_cmp$R2[2], 4)`) \times 119/117 = `r nbm(1 - (1 - fr_cmp$R2[2]) * 119 / 117)`$.
+5. Non. Le gain est minime ($\Delta R^2 = `r nbm(L5$cmp$dR2[5])`$), la courbe de degré 5 s'écarte de la vraie fonction aux extrémités, et plusieurs tests successifs augmentent le risque de faux positif. Le chapitre 4 montrera que ce modèle se généralise moins bien que le modèle quadratique.
+:::
+
+::: {.callout-important title="À retenir"}
+- Ajouter un terme ne peut qu'augmenter ou maintenir le $R^2$ d'entraînement : cet indicateur favorise naturellement les modèles plus complexes.
+- Le $R^2$ ajusté pénalise la complexité; l'écart-type résiduel exprime l'erreur typique dans les unités de $Y$ et estime $\sigma$.
+- $\Delta R^2$ mesure l'**ampleur** du gain; $\Delta F$ et sa valeur $p$ évaluent s'il est **détectable**. Avec un grand $n$, un gain négligeable devient significatif; avec plusieurs tests, un terme absent peut le devenir aussi.
+- Un terme superflu ne nuit pas à l'ajustement, mais il rend les autres coefficients moins précis.
+- Aucun de ces indicateurs ne doit être utilisé isolément : la comparaison devient beaucoup plus informative lorsqu'elle associe les mesures à la forme de la courbe et, comme nous le verrons au chapitre suivant, aux résidus et à la performance sur des observations réservées.
+:::
+
+## Quiz
+
+1. On passe d'un modèle de degré 3 à un modèle de degré 4 sur les mêmes données. Le $R^2$ :
+   a) peut diminuer; b) ne peut pas diminuer; c) augmente toujours d'au moins 0,01.
+2. Le $R^2$ ajusté diminue quand on ajoute $X^3$. Cela signifie que :
+   a) le modèle cubique s'ajuste moins bien aux données; b) le gain ne compense pas le paramètre supplémentaire selon ce critère.
+3. Avec $n = 5\,000$, le terme $X^3$ obtient $p < 0{,}001$ et $\Delta R^2 = 0{,}003$. Le gain est :
+   a) statistiquement détectable mais minime; b) important.
+4. Le test $\Delta F$ de la ligne « Cubique » compare le modèle cubique :
+   a) au modèle constant; b) au modèle quadratique.
+5. L'écart-type résiduel d'un modèle linéaire ajusté à une population quadratique est nettement supérieur à $\sigma$ parce que :
+   a) la courbure manquante est comptée comme de l'erreur; b) l'échantillon est trop petit.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.** Le modèle de degré 3 est un cas particulier du modèle de degré 4.
+2. **b.** Le $R^2$, lui, n'a pas diminué.
+3. **a.**
+4. **b.** Les tests sont séquentiels.
+5. **a.**
+:::

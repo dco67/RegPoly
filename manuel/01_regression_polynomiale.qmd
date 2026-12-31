@@ -1,0 +1,181 @@
+# De la régression linéaire à la régression polynomiale {#sec-modele}
+
+```{r}
+#| include: false
+source("_common.R")
+f6 <- function(x) 0.5 * x - 0.15 * x^2 + 0.2 * x^3          # population du laboratoire 6
+df6 <- function(x) 0.5 - 0.3 * x + 0.6 * x^2                 # sa dérivée
+set.seed(1); xs <- runif(1e5, -3, 3); xp <- runif(1e5, 0, 6)
+cor_sym <- cor(xs, xs^2); cor_pos <- cor(xp, xp^2)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- d'écrire un modèle polynomial de degré $d$ et d'en nommer les termes;
+- d'expliquer pourquoi ce modèle est non linéaire en $X$ mais linéaire dans ses paramètres;
+- de calculer la pente locale d'un polynôme et d'expliquer pourquoi $\beta_1$ ne décrit plus à lui seul l'effet de $X$;
+- de distinguer le rôle du degré (formes possibles) et celui des coefficients (forme effective);
+- de distinguer le degré de la population et le degré du modèle ajusté.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Ajouter des puissances de $X$ permet à une régression ordinaire de suivre une courbe. Le modèle reste estimé par les moindres carrés, mais sa flexibilité a un prix : plus le degré est élevé, plus le modèle peut suivre des formes qui n'existent pas dans la population.
+:::
+
+## Quand une droite ne suffit plus
+
+La régression linéaire simple décrit la relation entre une variable quantitative $X$ et une variable quantitative $Y$ au moyen d'une droite. Pour une observation $i$, le modèle s'écrit
+
+$$
+Y_i = \beta_0 + \beta_1 X_i + \varepsilon_i,
+$$
+
+et sa composante systématique est $E(Y\mid X)=\beta_0+\beta_1X$. Cette formulation suppose que la variation moyenne de $Y$ associée à une variation donnée de $X$ est constante sur toute l'étendue de $X$ : graphiquement, la pente ne change pas. Cette hypothèse devient restrictive lorsque la relation présente une courbure, un maximum, un minimum ou plusieurs changements de direction.
+
+Devant une relation courbe, il n'est pas nécessaire d'abandonner la régression linéaire. On peut conserver son cadre en ajoutant au modèle des puissances de $X$ : c'est le principe de la régression polynomiale.
+
+## Le modèle polynomial
+
+Un modèle polynomial de degré $d$ s'écrit
+
+$$
+Y_i = \beta_0 + \beta_1X_i + \beta_2X_i^2 + \cdots + \beta_dX_i^d + \varepsilon_i,
+$$
+
+et sa fonction moyenne est $E(Y\mid X) = \beta_0+\beta_1X+\beta_2X^2+\cdots+\beta_dX^d$. Le **degré** est la plus grande puissance de $X$ présente dans le modèle. Un modèle de degré 1 est une régression linéaire; de degré 2, quadratique; de degré 3, cubique; puis quartique et quintique (degrés 4 et 5, les plus élevés dans RegPoly).
+
+L'ajout de termes augmente progressivement la variété des formes possibles (@fig-galerie). Un terme quadratique permet une courbure et un point de retournement; un terme cubique, jusqu'à deux points de retournement. De façon générale, un polynôme de degré $d$ a **au plus $d-1$ points de retournement** (maximums ou minimums locaux) et **au plus $d-2$ points d'inflexion** (changements de concavité, liés à la dérivée seconde).
+
+```{r}
+#| label: fig-galerie
+#| fig-cap: "Une forme typique pour chaque degré, sur X ∈ [−3 ; 3]. Le nombre de changements de direction augmente avec le degré, sans jamais dépasser d − 1."
+#| fig-height: 3.2
+x <- seq(-3, 3, length.out = 300)
+formes <- list(c(0.7, 0, 0, 0, 0), c(0.4, 0.6, 0, 0, 0), c(-1.5, 0, 0.2, 0, 0), c(0, -1, 0, 0.12, 0), c(1.6, 0, -0.55, 0, 0.045))
+d <- do.call(rbind, lapply(1:5, function(k) data.frame(x = x, y = vraie_fonction(x, formes[[k]]), deg = paste0(k, " — ", NOMS_DEGRES[k]))))
+ggplot(d, aes(x, y)) + geom_hline(yintercept = 0, colour = "grey85") + geom_line(colour = BLEU, linewidth = 1) +
+  facet_wrap(~deg, nrow = 1, scales = "free_y") +
+  scale_x_continuous(breaks = c(-3, 0, 3), labels = virgule) + scale_y_continuous(labels = virgule) +
+  labs(x = "X", y = "f(X)") + theme(axis.text.y = element_blank())
+```
+
+Cette flexibilité est précisément ce qui rend les modèles polynomiaux utiles, mais elle constitue aussi leur principal danger. Augmenter le degré améliore toujours, ou laisse inchangé, l'ajustement aux données qui ont servi à estimer le modèle. Cela ne signifie ni que le modèle plus complexe représente mieux la relation de population, ni qu'il prédira mieux de nouvelles observations (chapitres 3 et 4).
+
+## Une relation non linéaire, mais un modèle linéaire
+
+L'expression « régression polynomiale » peut donner l'impression qu'il s'agit d'une régression non linéaire. La relation entre $X$ et la moyenne de $Y$ est effectivement courbe dès que des termes d'ordre supérieur sont présents. Le modèle demeure pourtant **linéaire dans ses paramètres**. Par exemple,
+
+$$
+Y_i=\beta_0+\beta_1X_i+\beta_2X_i^2+\varepsilon_i
+$$
+
+est linéaire par rapport à $\beta_0$, $\beta_1$ et $\beta_2$. Les quantités $X_i$ et $X_i^2$ jouent le rôle de **prédicteurs connus** : on les calcule à partir des données, puis on estime une régression linéaire multiple ordinaire. Le @tbl-matrice montre les premières lignes des données du fil rouge, prêtes pour cette régression.
+
+```{r}
+#| label: tbl-matrice
+#| tbl-cap: "Les cinq premières observations du fil rouge : un modèle quadratique est une régression multiple sur X et X²"
+h <- head(fr_d, 5)
+knitr::kable(data.frame(i = 1:5, Y = nb(h$y), X = nb(h$x1), `X²` = nb(h$x1^2), check.names = FALSE), align = "rrrr")
+```
+
+Ce qui détermine la linéarité du modèle est la manière dont les paramètres $\beta$ interviennent dans l'équation, et non la forme graphique de la relation. Un modèle comme $Y = \beta_0 e^{\beta_1 X} + \varepsilon$ est au contraire **non linéaire** dans ses paramètres et demande d'autres méthodes d'estimation.
+
+## Comprendre le rôle des coefficients
+
+Dans une régression linéaire simple, $\beta_1$ est la pente de la droite. Dans un modèle polynomial, cette interprétation ne peut généralement plus être appliquée isolément. Considérons un modèle cubique,
+
+$$
+E(Y\mid X)=\beta_0+\beta_1X+\beta_2X^2+\beta_3X^3.
+$$
+
+Le coefficient $\beta_0$ demeure la valeur moyenne de $Y$ lorsque $X=0$. Les autres coefficients contribuent **ensemble** à la forme de la courbe. Pour voir pourquoi $\beta_1$ ne représente plus à lui seul l'effet de $X$, examinons la **pente locale**, c'est-à-dire la dérivée :
+
+$$
+\frac{dE(Y\mid X)}{dX} = \beta_1+2\beta_2X+3\beta_3X^2.
+$$
+
+La pente dépend de $X$. Prenons la population du laboratoire 6 : $f(X) = 0{,}5X - 0{,}15X^2 + 0{,}2X^3$, dont la pente est $0{,}5 - 0{,}3X + 0{,}6X^2$ (@fig-pente).
+
+```{r}
+#| label: fig-pente
+#| fig-cap: "La pente locale d'un polynôme cubique change avec X. En X = 0, elle vaut β₁ = 0,5; ailleurs, elle peut être bien plus forte."
+#| fig-height: 3.6
+x <- seq(-3, 3, length.out = 300); pts <- c(-2, 0, 2)
+tan <- do.call(rbind, lapply(pts, function(a) { xx <- seq(a - 0.7, a + 0.7, length.out = 20); data.frame(x = xx, y = f6(a) + df6(a) * (xx - a), a = a) }))
+lab <- data.frame(x = pts, y = f6(pts), lab = paste0("pente ", virgule(round(df6(pts), 2))))
+ggplot() + geom_line(aes(x, f6(x)), colour = BLEU, linewidth = 1) +
+  geom_line(data = tan, aes(x, y, group = a), colour = ROUGE, linewidth = 0.9) +
+  geom_point(data = lab, aes(x, y), colour = ROUGE, size = 2.5) +
+  geom_label(data = lab, aes(x, y, label = lab), vjust = -0.6, size = 3.3, label.size = 0) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "f(X)")
+```
+
+En $X = 0$, la pente vaut $\beta_1 = 0{,}5$. En $X = -2$, elle vaut `r nb(df6(-2), 1)`; en $X = 2$, `r nb(df6(2), 1)`. Dire que « $Y$ augmente de 0,5 quand $X$ augmente d'une unité » serait donc vrai seulement au voisinage de $X = 0$. Cette propriété explique pourquoi l'interprétation d'une régression polynomiale repose surtout sur la **forme de la courbe ajustée**. Les coefficients restent nécessaires pour définir et tester le modèle, mais leur lecture séparée devient rapidement peu intuitive.
+
+### Une conséquence pratique : X et X² sont souvent corrélés
+
+Les termes $X$, $X^2$, $X^3$… ne sont pas indépendants les uns des autres. Si $X$ est uniforme sur $[0 ; 6]$, la corrélation entre $X$ et $X^2$ est d'environ `r nb(cor_pos, 2)` : les deux prédicteurs sont presque redondants, et leurs coefficients sont estimés avec une grande imprécision. Si $X$ est uniforme sur $[-3 ; 3]$, intervalle **centré sur 0**, cette corrélation est pratiquement nulle (`r nb(cor_sym, 2)`).
+
+C'est une des raisons pour lesquelles on **centre** souvent $X$ avant de former les puissances, ou pour lesquelles les logiciels proposent des polynômes **orthogonaux**. Les valeurs ajustées et les prédictions ne changent pas; seule la lecture des coefficients et leurs erreurs types en sont affectées. Dans RegPoly, l'étendue de $X$ est réglable : avec un intervalle décentré comme $[2 ; 8]$, observez l'augmentation des erreurs types dans le tableau des coefficients.
+
+## Degré et complexité de la forme
+
+Le degré détermine la complexité **maximale** que le modèle peut représenter, mais il ne détermine pas à lui seul la forme effectivement observée. Un modèle quadratique $E(Y\mid X)=\beta_0+\beta_1X+\beta_2X^2$ peut produire une courbure très prononcée si $|\beta_2|$ est grand, ou une relation presque linéaire si $\beta_2$ est proche de zéro. De même, un modèle de degré 5 n'est pas nécessairement sinueux : certains coefficients peuvent être faibles ou nuls.
+
+Il faut donc distinguer deux idées : le **degré** indique les formes que le modèle est capable de produire; les **coefficients** déterminent la forme particulière produite. RegPoly signale d'ailleurs le cas extrême : si le coefficient de plus haut degré est nul, la relation est « en fait » de degré inférieur.
+
+## Le modèle de population et le modèle ajusté
+
+RegPoly distingue volontairement deux degrés qui ne doivent pas être confondus.
+
+- Le **degré de la vraie relation** appartient au modèle de population utilisé pour générer les données. Dans une simulation, il est connu parce que nous l'avons choisi; dans une étude réelle, il ne l'est pas.
+- Le **degré du modèle ajusté** est celui que l'analyste choisit d'estimer à partir de l'échantillon. Il peut être inférieur, égal ou supérieur au degré de la population.
+
+Cette séparation permet une expérience impossible avec des données réelles : comparer directement ce que nous savons être vrai dans la population avec ce que différents modèles parviennent à retrouver dans un échantillon. On peut ajuster volontairement une droite à une relation quadratique, puis observer les conséquences de cette mauvaise spécification; on peut aussi ajouter des termes qui n'existent pas dans la population et examiner ce qu'ils apportent réellement.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+L'onglet **Introduction** (@fig-app-intro) résume le modèle, l'interprétation des coefficients, le choix du degré et les intervalles. Le panneau latéral est masqué dans cet onglet; il réapparaît dès qu'on ouvre **Application**. Le panneau **1. Modèle de la population** fixe le degré de la vraie relation; le panneau **3. Modèle ajusté**, celui du modèle estimé.
+:::
+
+![L'onglet Introduction de RegPoly](images/app-introduction.png){#fig-app-intro width="100%"}
+
+## Laboratoire
+
+1. **(Calcul)** Pour $f(X) = 0{,}4X + 0{,}6X^2$ (fil rouge), calculez la pente locale en $X = -2$, $0$ et $2$. Où la fonction atteint-elle son minimum?
+2. **(Réflexion)** Le modèle $Y = \beta_0 + \beta_1\sqrt{X} + \beta_2\log X + \varepsilon$ est-il linéaire dans ses paramètres?
+3. **(App)** Choisissez une vraie relation de degré 3 avec $\beta_1 = 0{,}5$, $\beta_2 = -0{,}15$, $\beta_3 = 0{,}20$. Combien de points de retournement voyez-vous sur $[-3 ; 3]$? Et si $\beta_1 = -1$?
+4. **(App)** Gardez une population quadratique, ajustez un modèle de degré 2, puis faites passer l'étendue de $X$ de $[-3 ; 3]$ à $[2 ; 8]$. Que deviennent les erreurs types des coefficients de $X$ et de $X^2$?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. La pente est $0{,}4 + 1{,}2X$ : $-2{,}0$ en $X = -2$, $0{,}4$ en $X = 0$, $2{,}8$ en $X = 2$. Le minimum est atteint quand la pente s'annule : $X = -0{,}4/1{,}2 \approx -0{,}33$.
+2. Oui. $\sqrt{X}$ et $\log X$ sont des prédicteurs calculés à partir de $X$; les paramètres $\beta_0$, $\beta_1$, $\beta_2$ interviennent linéairement.
+3. Avec $\beta_1 = 0{,}5$, la pente $0{,}5 - 0{,}3X + 0{,}6X^2$ ne s'annule jamais (son discriminant est négatif) : aucun point de retournement, la fonction est toujours croissante. Avec $\beta_1 = -1$, la pente $-1 - 0{,}3X + 0{,}6X^2$ s'annule deux fois : deux points de retournement, un maximum puis un minimum. Le degré n'a pas changé, seule la forme effective.
+4. Elles augmentent fortement : sur $[2 ; 8]$, $X$ et $X^2$ sont très corrélés, si bien que leurs effets propres sont difficiles à séparer. La courbe ajustée, elle, reste aussi bonne.
+:::
+
+::: {.callout-important title="À retenir"}
+- La régression polynomiale ajoute des puissances de $X$; elle reste linéaire dans ses paramètres et s'estime par les moindres carrés.
+- Un polynôme de degré $d$ a au plus $d-1$ points de retournement et au plus $d-2$ points d'inflexion.
+- La pente locale $\beta_1 + 2\beta_2X + 3\beta_3X^2 + \cdots$ varie avec $X$ : on interprète la **courbe**, pas les coefficients isolés.
+- Le degré fixe les formes possibles; les coefficients, la forme effective.
+- Le degré de la population et celui du modèle ajusté sont deux choses différentes : RegPoly permet de les comparer.
+:::
+
+## Quiz
+
+1. Le modèle $Y = \beta_0 + \beta_1X + \beta_2X^2 + \varepsilon$ est :
+   a) non linéaire dans ses paramètres; b) linéaire dans ses paramètres.
+2. Un polynôme de degré 4 a au plus :
+   a) 3 points de retournement; b) 4 points de retournement.
+3. Dans un modèle cubique, $\beta_1$ est :
+   a) la pente partout; b) la pente en $X = 0$ seulement.
+4. Centrer $X$ avant de former $X^2$ modifie :
+   a) les valeurs ajustées; b) la corrélation entre les prédicteurs et la lecture des coefficients.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **a.**
+3. **b.**
+4. **b.**
+:::

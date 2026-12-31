@@ -1,0 +1,303 @@
+# Sous-ajustement, résidus et généralisation {#sec-generalisation}
+
+```{r}
+#| include: false
+source("_common.R")
+L3 <- scenario(LAB[3]); L5 <- scenario(LAB[5])
+v <- FR$v; fr_tr <- FR$d[!v, ]; fr_te <- FR$d[v, ]
+fr_v1 <- ajuster(fr_tr, 1)
+sse_v1 <- sum((fr_te$y - predict(fr_v1, fr_te))^2); sst_v <- sum((fr_te$y - mean(fr_tr$y))^2)
+cv <- FR$cmp_val; c5 <- L5$cmp_val
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de distinguer sous-ajustement et surajustement;
+- de lire les graphiques de résidus et d'y reconnaître une structure manquante;
+- d'interpréter le $R^2$ de validation, y compris lorsqu'il est négatif;
+- d'expliquer le principe et l'intérêt de la validation croisée;
+- d'utiliser l'onglet **Choix du degré** pour choisir un degré de façon raisonnée.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un modèle trop simple laisse de la **structure** dans les résidus; un modèle trop complexe apprend du **bruit** qui ne se reproduira pas. Le premier problème se voit dans les résidus, le second dans la performance sur des observations qui n'ont pas servi à l'estimation.
+:::
+
+## Bien ajuster l'échantillon ne suffit pas
+
+Le chapitre précédent a montré qu'un modèle plus complexe peut toujours maintenir ou augmenter le $R^2$ obtenu sur les données utilisées pour l'estimer. Cette propriété rend nécessaire une question plus exigeante : le modèle représente-t-il une structure qui existe réellement, ou s'adapte-t-il en partie aux particularités de l'échantillon?
+
+Deux problèmes opposés peuvent se présenter. Un modèle **trop simple** ne parvient pas à représenter une composante importante de la relation; on parle de **sous-ajustement**. Un modèle **inutilement complexe** peut au contraire exploiter des fluctuations propres aux observations disponibles; on parle alors de **surajustement** ou de surapprentissage.
+
+Ces deux phénomènes ne se diagnostiquent pas à partir d'un seul chiffre. RegPoly permet de les étudier en combinant la courbe ajustée, les résidus, la comparaison des degrés et, lorsque la validation est activée, la performance sur des observations qui n'ont pas servi à l'estimation.
+
+## Le sous-ajustement
+
+Supposons que la population soit décrite par une relation quadratique,
+
+$$
+E(Y\mid X)=\beta_0+\beta_1X+\beta_2X^2,
+$$
+
+mais que l'on ajuste uniquement une droite, $\widehat{Y}=b_0+b_1X$. Aucune valeur de $b_0$ et $b_1$ ne peut donner à cette droite la courbure nécessaire. Le problème ne vient donc pas d'une mauvaise estimation des coefficients d'un modèle adéquat : il vient de la **forme même du modèle**, qui est trop restrictive.
+
+Un modèle sous-ajusté peut présenter un $R^2$ relativement élevé si la composante linéaire de la relation est forte ou si la courbure n'est visible que dans certaines régions de $X$. Dans le laboratoire 3, une droite ajustée à une population cubique obtient $R^2 = `r nbm(L3$cmp$R2[1])`$. C'est pourquoi un bon ajustement global ne garantit pas que toute la structure pertinente ait été captée.
+
+Dans RegPoly, la superposition de la vraie fonction et de la courbe ajustée rend ce phénomène directement visible. Avec des données réelles, cependant, la vraie fonction n'est pas connue. Il faut alors rechercher les traces laissées par la structure manquante. Les résidus constituent l'un des outils les plus importants pour le faire.
+
+## Les résidus comme information non expliquée
+
+Pour chaque observation, le résidu est la différence entre la valeur observée et la valeur ajustée :
+
+$$
+e_i=Y_i-\widehat{Y}_i.
+$$
+
+Un résidu positif indique que le modèle a sous-estimé l'observation; un résidu négatif indique qu'il l'a surestimée.
+
+Les résidus ne sont donc pas simplement des « erreurs » dont on souhaite qu'elles soient petites. Ils représentent ce que le modèle n'a pas expliqué. Leur organisation peut révéler une structure que la courbe ajustée a laissée de côté. Si le modèle a le bon degré, les résidus contiennent essentiellement l'erreur aléatoire $\varepsilon$; s'il est trop simple, ils contiennent aussi la partie de $f(X)$ que le modèle n'a pas pu reproduire.
+
+Si le modèle décrit correctement la forme moyenne de la relation, les résidus devraient fluctuer autour de zéro sans structure systématique évidente liée à $X$ ou aux valeurs ajustées. Cela ne signifie pas qu'ils doivent former un nuage parfaitement uniforme ni que l'absence de motif visible prouve que le modèle est correct. Le graphique des résidus est un diagnostic, pas une démonstration.
+
+## Résidus et structure manquante
+
+Considérons de nouveau une relation quadratique ajustée par une droite. Dans certaines régions de $X$, la droite se trouve au-dessus de la vraie courbe et produit principalement des résidus négatifs; dans d'autres, elle se trouve en dessous et produit principalement des résidus positifs. Les résidus ne sont alors plus répartis au hasard autour de zéro : ils dessinent une structure qui reflète précisément la composante de la relation que le modèle n'a pas captée.
+
+La @fig-residus-l3 montre cette progression pour le laboratoire 3, dont la population est cubique. Les résidus de la droite forment une vague; ceux de la parabole en gardent une partie; ceux du modèle cubique n'ont plus de forme reconnaissable.
+
+```{r}
+#| label: fig-residus-l3
+#| fig-cap: "Résidus en fonction de X pour le laboratoire 3 (population cubique, n = 180). La courbe orange lisse les résidus (LOWESS, comme dans l'application). La structure se déplace des résidus vers le modèle à mesure que le degré augmente."
+#| fig-height: 3.4
+d <- do.call(rbind, lapply(1:3, function(k) data.frame(x1 = L3$d$x1, e = resid(ajuster(L3$d, k)),
+  mod = paste0("Degré ", k, " (R² = ", virgule(round(L3$cmp$R2[k], 3)), ")"))))
+lw <- do.call(rbind, lapply(split(d, d$mod), function(s) { l <- lowess(s$x1, s$e, 0.5); data.frame(x1 = l$x, e = l$y, mod = s$mod[1]) }))
+ggplot(d, aes(x1, e)) + geom_hline(yintercept = 0, linetype = 2, colour = ROUGE) + geom_point(colour = "#9b59b6", alpha = 0.5, size = 1) +
+  geom_line(data = lw, colour = "#e67e22", linewidth = 1.3) + facet_wrap(~mod) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) + labs(x = "X", y = "Résidu")
+```
+
+RegPoly présente deux graphiques complémentaires : **Résidus vs valeurs ajustées** et **Résidus vs X**. Le premier correspond à un diagnostic classique de régression. Le second est particulièrement instructif dans cette application, car il permet de relier directement une structure résiduelle à la position des observations sur l'axe de $X$.
+
+Une courbe de lissage est ajoutée aux deux graphiques. Si cette courbe demeure approximativement horizontale autour de zéro, aucune structure moyenne importante n'est immédiatement visible. Si elle présente au contraire une courbure ou des variations systématiques marquées, le modèle peut avoir laissé une composante de la relation dans les résidus. Aux extrémités, où les observations sont moins nombreuses, la courbe de lissage peut toutefois onduler sans signification particulière.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Cochez **Résidus** dans le panneau **3. Modèle ajusté** : les deux graphiques apparaissent sous le graphique principal de l'onglet **Application** (@fig-app-residus).
+:::
+
+::: {#fig-app-residus}
+![](images/app-residus-lineaire.png)
+
+![](images/app-residus-quadratique.png)
+
+Les résidus du fil rouge : modèle linéaire (en haut), puis quadratique (en bas). La courbe orange en forme de U disparaît quand le terme $X^2$ est ajouté.
+:::
+
+## Corriger un sous-ajustement
+
+Lorsqu'un modèle linéaire est ajusté à une population quadratique, l'ajout de $X^2$ donne au modèle la flexibilité qui lui manquait. Si la courbure est suffisamment présente dans les données, plusieurs changements se produisent conjointement : la courbe ajustée se rapproche de la vraie fonction, le $R^2$ augmente, le tableau de comparaison montre un gain associé au terme quadratique et la structure des résidus s'atténue.
+
+Cette convergence de plusieurs indices est beaucoup plus convaincante qu'une décision fondée uniquement sur une valeur $p$. Elle permet de relier une amélioration numérique à une correction visible de la forme du modèle.
+
+Le même raisonnement s'applique à des relations plus complexes. Une population cubique peut laisser une structure résiduelle lorsqu'on lui ajuste un modèle quadratique; c'est le cas du laboratoire 3, où l'ajout du terme cubique fait encore gagner $\Delta R^2 = `r nbm(L3$cmp$dR2[3])`$ et fait disparaître la vague résiduelle.
+
+## Ajouter de la complexité inutile
+
+Le problème inverse apparaît lorsque le degré du modèle ajusté dépasse la complexité nécessaire pour représenter la population.
+
+Supposons que la population soit quadratique, mais que l'on ajuste successivement des modèles de degrés 2, 3, 4 et 5. Les modèles plus complexes disposent de coefficients supplémentaires qui peuvent être utilisés pour suivre de petites irrégularités du nuage de points. Le $R^2$ d'entraînement peut donc continuer à augmenter, même si la population ne contient aucun terme cubique, quartique ou quintique.
+
+Dans un échantillon particulier, un terme inutile peut même sembler produire une amélioration intéressante par hasard (le chapitre 3 en a donné un exemple avec le laboratoire 5). Cette possibilité est inhérente à l'inférence statistique : les données contiennent à la fois une structure de population et des fluctuations d'échantillonnage.
+
+Le surajustement devient particulièrement préoccupant lorsque le modèle apprend ces fluctuations comme si elles faisaient partie de la relation générale. Il peut alors décrire très bien les observations utilisées pour l'estimation, mais moins bien de nouvelles observations provenant de la même population. La @fig-surajust-sim le montre sur 300 échantillons : avec $n = 20$, le $R^2$ d'entraînement monte avec le degré, tandis que le $R^2$ obtenu sur de nouvelles données baisse dès que le degré dépasse 2.
+
+```{r}
+#| label: fig-surajust-sim
+#| fig-cap: "Population du laboratoire 5 (quadratique, erreur 0,55). Pour chaque taille, 300 échantillons (graines 1 à 300) sont ajustés aux degrés 1 à 5; chaque modèle est évalué sur ses propres données (entraînement) et sur 20 000 nouvelles observations de la même population. Médianes sur les 300 échantillons; la ligne pointillée marque le R² du vrai modèle, 1/(1 + 0,55²)."
+#| fig-height: 3.6
+set.seed(1); xt <- runif(20000, -3, 3); yt <- vraie_fonction(xt, L5$b) + rnorm(20000, 0, L5$sigma)
+test <- data.frame(x1 = xt, y = yt); sst_t <- sum((yt - mean(yt))^2)
+sim <- do.call(rbind, lapply(c(20, 40, 160), function(n) do.call(rbind, lapply(1:300, function(g) {
+  d <- generer_donnees(n, L5$b, 0.55, -3, 3, g)
+  do.call(rbind, lapply(1:5, function(k) { m <- ajuster(d, k)
+    data.frame(n = n, degre = k, Entraînement = summary(m)$r.squared, `Nouvelles données` = 1 - sum((yt - predict(m, test))^2) / sst_t, check.names = FALSE) })) }))))
+agg <- aggregate(cbind(Entraînement, `Nouvelles données`) ~ n + degre, sim, median)
+agg <- rbind(data.frame(agg[1:2], quoi = "Entraînement", r2 = agg$Entraînement), data.frame(agg[1:2], quoi = "Nouvelles données", r2 = agg$`Nouvelles données`))
+agg$n <- factor(paste0("n = ", agg$n), levels = paste0("n = ", c(20, 40, 160)))
+ggplot(agg, aes(degre, r2, colour = quoi)) + geom_hline(yintercept = 1 / (1 + 0.55^2), linetype = 3, colour = "grey30") +
+  geom_line(linewidth = 1.1) + geom_point(size = 2) + facet_wrap(~n) +
+  scale_colour_manual(NULL, values = c("Entraînement" = BLEU, "Nouvelles données" = ROUGE)) +
+  scale_y_continuous(labels = virgule) + labs(x = "Degré du modèle ajusté", y = "R² médian")
+r2s <- function(n, k, q) agg$r2[agg$n == paste0("n = ", n) & agg$degre == k & agg$quoi == q]
+```
+
+Avec $n = 20$, le modèle de degré 5 obtient typiquement (en médiane) $R^2 = `r nbm(r2s(20, 5, "Entraînement"))`$ sur ses propres données, mais seulement `r nb(r2s(20, 5, "Nouvelles données"))` sur de nouvelles données, contre `r nb(r2s(20, 2, "Nouvelles données"))` pour le modèle quadratique. Avec $n = 160$, l'écart presque disparaît. Le surajustement est d'abord un problème de **rapport entre complexité et information** : cinq coefficients ne posent aucune difficulté avec 160 observations, mais en posent beaucoup avec 20.
+
+## Entraînement et validation
+
+Pour étudier cette capacité de généralisation, RegPoly peut réserver une partie des observations à la **validation**. Lorsque la case **Validation** est cochée, 20 % des observations, choisies au hasard, sont mises de côté; le modèle est estimé uniquement à partir des 80 % restants, les données d'entraînement. Les observations de validation ne participent pas au calcul des coefficients.
+
+On peut ensuite évaluer le modèle dans deux situations distinctes. Le $R^2$ d'entraînement mesure sa performance sur les données qu'il a utilisées pour s'ajuster. Le $R^2$ de validation mesure sa performance sur des observations qu'il n'a pas vues pendant l'estimation.
+
+Cette séparation est importante parce qu'un modèle très flexible bénéficie d'un avantage sur les données d'entraînement : il a précisément été choisi pour minimiser ses erreurs sur ces observations. Les données de validation constituent un test plus exigeant de sa capacité à reproduire une structure qui dépasse l'échantillon ayant servi à l'ajuster.
+
+Le prix à payer est double : le modèle est estimé sur moins d'observations, et le verdict repose sur un petit nombre d'observations de validation (`r sum(FR$v)` dans le fil rouge, `r sum(L5$v)` dans le laboratoire 5).
+
+## Un R² de validation peut être négatif
+
+Sur les données d'entraînement d'une régression avec constante, le $R^2$ ordinaire se situe entre 0 et 1. En validation, il peut être négatif. Pour les observations de validation, on calcule
+
+$$
+R^2_{\text{validation}} = 1-\frac{\sum(Y_i-\widehat{Y}_i)^2}{\sum(Y_i-\bar{Y}_{\text{train}})^2}.
+$$
+
+Si les prédictions du modèle sont tellement mauvaises que leur somme des carrés des erreurs dépasse celle obtenue en utilisant simplement la moyenne des données d'entraînement, le rapport devient supérieur à 1 et le $R^2_{\text{validation}}$ devient négatif.
+
+Le fil rouge en donne un exemple. Avec la validation activée, la droite est estimée sur `r nrow(fr_tr)` observations. Sur les `r nrow(fr_te)` observations de validation, ses erreurs totalisent $`r nbm(sse_v1, 2)`$, alors que prédire partout la moyenne d'entraînement donne $`r nbm(sst_v, 2)`$ :
+
+$$
+R^2_{\text{validation}} = 1 - \frac{`r nbm(sse_v1, 2)`}{`r nbm(sst_v, 2)`} = `r nbm(cv$R2val[1])`.
+$$
+
+Une valeur négative possède donc une interprétation concrète : sur ces observations de validation, le modèle prédit moins bien qu'une stratégie très simple consistant à utiliser la moyenne d'entraînement pour toutes les observations. Ici, la droite ignore la courbure : elle se trompe lourdement aux extrémités, où la parabole remonte, et fait pire que la constante. Le modèle quadratique, lui, obtient $R^2_{\text{validation}} = `r nbm(cv$R2val[2])`$.
+
+## L'écart entre entraînement et validation
+
+RegPoly affiche également l'écart
+
+$$
+\Delta = R^2_{\text{entraînement}} - R^2_{\text{validation}}.
+$$
+
+Un écart positif indique que la performance est meilleure sur les données ayant servi à l'estimation que sur les données réservées. Un écart important peut constituer un signe de mauvaise généralisation.
+
+Il faut cependant résister à la tentation de transformer immédiatement $\Delta$ en verdict mécanique. Sa valeur dépend notamment de la taille de l'échantillon, de la quantité de bruit, de la répartition particulière des observations entre entraînement et validation et de la complexité de la relation. Pour le modèle quadratique du fil rouge, $\Delta = `r nbm(cv$R2[2] - cv$R2val[2])`$, ce que l'application qualifie d'écart modéré; c'est pourtant le bon modèle. Les 24 observations de validation se trouvent simplement être un peu plus difficiles à prédire que les autres.
+
+Une petite différence ne prouve pas qu'un modèle est optimal. Une différence modérée ne prouve pas davantage qu'il est surajusté. L'intérêt de $\Delta$ est comparatif : il permet de voir comment la généralisation évolue lorsque le degré du modèle change, surtout lorsque les données et la partition entraînement-validation sont maintenues constantes. RegPoly garantit cette constance : tant que la graine et $n$ ne changent pas, la partition reste la même, quel que soit le degré ajusté.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Avec **Validation** cochée, les indicateurs deviennent : $R^2$ entraînement, $R^2$ ajusté, $R^2$ validation (avec l'écart $\Delta$) et RMSE validation (avec $\sigma$ vrai). Un message coloré qualifie l'écart, et les observations de validation apparaissent en rouge sur le graphique (@fig-app-validation). Ce message est un repère de lecture, non un verdict.
+:::
+
+![Laboratoire 5, modèle de degré 5, validation activée](images/app-validation.png){#fig-app-validation}
+
+## Pourquoi le surajustement n'est pas toujours spectaculaire
+
+Dans une démonstration idéale, on pourrait s'attendre à voir le $R^2$ d'entraînement augmenter continuellement tandis que le $R^2$ de validation s'effondre dès que le degré devient trop élevé. Les données réelles --- et les simulations réalistes --- ne produisent pas toujours un contraste aussi net.
+
+Avec seulement quelques degrés supplémentaires, un échantillon relativement grand et une relation bien définie, les modèles plus complexes peuvent conserver une performance de validation proche de celle du modèle adéquat. Les coefficients inutiles peuvent être estimés près de zéro et ne pas déformer fortement la courbe dans la région où les données sont nombreuses. Dans le fil rouge, les degrés 2 à 5 ont tous un $R^2$ de validation voisin de `r nb(cv$R2val[2], 2)`.
+
+À l'inverse, dans un petit échantillon bruité, un modèle complexe peut être beaucoup plus instable. Le @tbl-labo5-val en donne un exemple : dans le laboratoire 5, le degré 5 améliore le $R^2$ d'entraînement **et** le $R^2$ ajusté, mais c'est le seul dont le $R^2$ de validation recule nettement.
+
+```{r}
+#| label: tbl-labo5-val
+#| tbl-cap: "Laboratoire 5 avec validation : 64 observations d'entraînement, 16 de validation"
+knitr::kable(data.frame(`Degré` = c5$nom, `R² entraînement` = nb(c5$R2), `R² ajusté` = nb(c5$R2aj), `R² validation` = nb(c5$R2val),
+  `Δ` = nb(c5$R2 - c5$R2val), `RMSE validation` = nb(c5$RMSEval), check.names = FALSE), align = "lrrrrr")
+```
+
+Une autre graine peut alors produire un résultat sensiblement différent. Cette variabilité est pédagogiquement importante. Le surajustement n'est pas un interrupteur qui passe soudainement de « absent » à « présent » lorsqu'un seuil est franchi. C'est un problème de degré : le modèle devient plus sensible aux particularités de l'échantillon et sa performance hors échantillon peut se détériorer.
+
+## La validation croisée
+
+La validation simple a un défaut : son verdict dépend de la partition. Avec 16 observations de validation, quelques observations inhabituelles suffisent à changer le classement des degrés. La **validation croisée à $k$ plis** atténue ce problème en utilisant chaque observation à la fois pour l'estimation et pour l'évaluation, mais jamais en même temps :
+
+1. les $n$ observations sont réparties au hasard en $k$ groupes (les *plis*) de tailles semblables; RegPoly utilise $k = 10$;
+2. pour chaque pli, le modèle est estimé sur les $k-1$ autres plis, puis utilisé pour prédire les observations du pli mis de côté;
+3. une fois les $k$ plis traités, chaque observation possède une prédiction faite par un modèle qui ne l'a pas vue. On en tire un $R^2$ et un RMSE de validation croisée :
+
+$$
+R^2_{\text{VC}} = 1 - \frac{\sum_{i=1}^n (Y_i - \widehat{Y}_{(-i)})^2}{\sum_{i=1}^n (Y_i - \bar{Y})^2}, \qquad \text{RMSE}_{\text{VC}} = \sqrt{\frac{1}{n}\sum_{i=1}^n (Y_i - \widehat{Y}_{(-i)})^2},
+$$
+
+où $\widehat{Y}_{(-i)}$ est la prédiction obtenue sans le pli contenant l'observation $i$.
+
+Toutes les observations servent ainsi à l'évaluation, et le verdict ne dépend plus d'une seule partition. Pour le fil rouge, le $R^2_{\text{VC}}$ vaut `r nb(FR$vc[1, "R2vc"])`, `r nb(FR$vc[2, "R2vc"])`, `r nb(FR$vc[3, "R2vc"])`, `r nb(FR$vc[4, "R2vc"])` et `r nb(FR$vc[5, "R2vc"])` pour les degrés 1 à 5 : il culmine au degré 2 puis décroît lentement. Le $\text{RMSE}_{\text{VC}}$ du modèle quadratique, `r nb(FR$vc[2, "RMSEvc"])`, est proche de $\sigma = `r nbm(FR$sigma)`$ : c'est à peu près la plus petite erreur de prédiction possible, puisque l'erreur aléatoire est imprévisible par définition.
+
+### Quel critère choisit le bon degré?
+
+Le @tbl-selection compare quatre façons de choisir un degré, appliquées à 200 échantillons de la population du laboratoire 5 ($n = 80$). La population étant quadratique, le bon choix est le degré 2.
+
+```{r}
+#| label: tbl-selection
+#| tbl-cap: "Degré choisi par quatre critères sur 200 échantillons (graines 1 à 200) de la population du laboratoire 5 (quadratique, n = 80, erreur 0,55). Pourcentage des échantillons."
+sel <- t(sapply(1:200, function(g) { d <- generer_donnees(80, L5$b, 0.55, -3, 3, g); vv <- partition(80, g)
+  c1 <- comparer_degres(d); c2 <- comparer_degres(d[!vv, ], valid = d[vv, ]); vc <- validation_croisee(d, g)
+  k <- 1; while (k < 5 && c1$p[k + 1] < 0.05) k <- k + 1
+  c(`R² ajusté maximal` = which.max(c1$R2aj), `R² de validation maximal (20 %)` = which.max(c2$R2val),
+    `R² VC maximal (10 plis)` = which.max(vc[, "R2vc"]), `Tests ΔF séquentiels (arrêt au premier p ≥ 0,05)` = k) }))
+tab <- apply(sel, 2, function(x) as.numeric(table(factor(x, 1:5))) / length(x))
+knitr::kable(data.frame(`Critère` = colnames(sel), t(apply(tab, 2, function(p) paste0(round(100 * p), " %"))), check.names = FALSE) |>
+  setNames(c("Critère", paste("Degré", 1:5))), align = "lrrrrr", row.names = FALSE)
+```
+
+Plusieurs leçons s'en dégagent. Le $R^2$ ajusté, qui pénalise peu la complexité, choisit un degré trop élevé dans environ la moitié des cas. La validation simple ne fait pas mieux : avec 16 observations de validation, son verdict est très instable. La validation croisée, qui utilise toutes les observations, est nettement plus fiable. Les tests séquentiels réussissent bien ici parce que la population contient un terme quadratique fort, puis plus rien; ils échoueraient avec une population dont un terme intermédiaire est nul (par exemple $f(X) = X - 0{,}2X^3$ : le test de $X^2$ n'est pas significatif et la recherche s'arrête avant d'atteindre $X^3$).
+
+Aucun critère n'est infaillible, et tous se trompent dans le même sens : lorsqu'ils se trompent, c'est presque toujours en choisissant un modèle **trop complexe**, rarement trop simple. C'est une raison supplémentaire de préférer le plus simple de plusieurs modèles aux performances voisines.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+L'onglet **Choix du degré** ajuste les cinq degrés au même échantillon et trace, pour chacun, le $R^2$ d'entraînement, le $R^2$ ajusté, le $R^2$ de validation croisée et, si la validation est activée, le $R^2$ de validation (@fig-app-choix). Une bande grise marque le degré de la population. Le tableau qui suit reprend ces valeurs, avec l'écart-type résiduel, les tests $\Delta F$ et le $\text{RMSE}_{\text{VC}}$, à comparer à $\sigma$ vrai.
+:::
+
+![L'onglet Choix du degré pour le laboratoire 5, validation activée](images/app-choix-degre.png){#fig-app-choix}
+
+## Le principe de parcimonie
+
+Lorsque deux modèles décrivent raisonnablement bien les données et offrent une performance comparable, le modèle le plus simple possède plusieurs avantages. Il comporte moins de paramètres à estimer, ses coefficients sont estimés plus précisément, son comportement est généralement plus stable, sa forme est plus facile à comprendre et son extrapolation tend à être moins explosive (chapitre 5).
+
+Ce principe de **parcimonie** ne signifie pas qu'il faut toujours choisir le degré le plus faible. Un modèle simple qui laisse une structure importante dans les résidus n'est pas préférable simplement parce qu'il est simple. La parcimonie consiste plutôt à éviter une complexité qui n'apporte pas suffisamment d'information pour être justifiée.
+
+Dans RegPoly, le choix du degré peut donc être envisagé comme une recherche d'équilibre : assez de flexibilité pour représenter la structure, mais pas davantage que ce que les données permettent raisonnablement de soutenir. Une règle pratique en découle : parmi les degrés dont la performance hors échantillon est très proche de la meilleure, retenir le plus simple, puis vérifier que ses résidus ne montrent pas de structure.
+
+## Laboratoire
+
+**Une expérience de sous-ajustement.** Chargez le laboratoire 3 (population cubique, erreur modérée, graine fixée).
+
+1. **(App)** Ajustez un modèle linéaire et cochez **Résidus**. Décrivez la courbe de lissage dans le graphique **Résidus vs X**.
+2. **(App)** Passez au degré 2, puis au degré 3, sans modifier l'échantillon. Que devient la structure des résidus? La courbe ajustée, les indicateurs et les résidus racontent-ils maintenant une histoire cohérente?
+
+**Une expérience de complexité inutile.** Chargez le laboratoire 5 (population quadratique) et cochez **Validation**.
+
+3. **(App)** Ajustez le modèle quadratique, puis augmentez le degré jusqu'à 5. À chaque étape, relevez le $R^2$ d'entraînement, le $R^2$ ajusté, $\Delta F$ et le $R^2$ de validation. Examinez la forme de la courbe aux extrémités.
+4. **(App)** Ouvrez l'onglet **Choix du degré**. Quel degré le $R^2$ ajusté désigne-t-il? Et la validation croisée?
+5. **(App)** Refaites l'expérience avec $n = 30$, puis avec $n = 300$. Comment évolue la stabilité du modèle de degré 5?
+6. **(Calcul)** Dans le fil rouge, la droite obtient un $R^2$ d'entraînement de `r nb(cv$R2[1])` et un $R^2$ de validation de `r nb(cv$R2val[1])`. Que vaut $\Delta$? Le modèle linéaire est-il surajusté?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. La courbe de lissage dessine une vague : la droite manque la forme en S de la population. $R^2 = `r nbm(L3$cmp$R2[1])`$ malgré tout.
+2. Au degré 2, une partie de la vague demeure ($R^2 = `r nbm(L3$cmp$R2[2])`$); au degré 3, la courbe de lissage devient à peu près plate ($R^2 = `r nbm(L3$cmp$R2[3])`$, $\Delta F$ très significatif). La structure est passée des résidus au modèle.
+3. Voir le @tbl-labo5-val. Le degré 5 améliore l'entraînement ($`r nbm(c5$R2[5])`$) et le $R^2$ ajusté ($`r nbm(c5$R2aj[5])`$), mais son $R^2$ de validation baisse à `r nb(c5$R2val[5])`; la courbe se recourbe aux extrémités.
+4. Le $R^2$ ajusté désigne le degré `r which.max(c5$R2aj)`; la validation croisée, le degré `r which.max(L5$vc[, "R2vc"])` ($R^2_{\text{VC}} = `r nbm(max(L5$vc[, "R2vc"]))`$), avec des valeurs très proches pour les autres degrés : la parcimonie conduit au degré 2.
+5. Avec $n = 30$, la courbe de degré 5 devient très irrégulière et le $R^2$ de validation peut chuter fortement; avec $n = 300$, les degrés 2 à 5 deviennent presque indiscernables.
+6. $\Delta = `r nbm(cv$R2[1])` - (`r nbm(cv$R2val[1])`) = `r nbm(cv$R2[1] - cv$R2val[1])`$. Non : la droite est **sous-ajustée**. L'écart vient ici de la courbure ignorée, qui pèse lourdement sur les quelques observations de validation situées aux extrémités. Un grand $\Delta$ ne signifie pas toujours surajustement : les résidus permettent de trancher.
+:::
+
+::: {.callout-important title="À retenir"}
+- Le **sous-ajustement** vient d'un modèle trop rigide; il laisse une structure dans les résidus. Le **surajustement** vient d'un modèle trop flexible pour l'information disponible; il se voit hors échantillon.
+- Le $R^2$ de validation compare le modèle à la moyenne d'entraînement; il est négatif quand le modèle fait pire qu'elle.
+- La validation simple dépend de la partition; la validation croisée utilise toutes les observations et donne un verdict plus stable.
+- Les critères de sélection se trompent surtout vers un modèle trop complexe. Parmi des modèles aux performances voisines, préférer le plus simple, puis vérifier ses résidus.
+- Le choix d'un degré repose sur un ensemble convergent d'informations : forme de la courbe, structure des résidus, gain d'ajustement, complexité du modèle et capacité de généralisation. Cette prudence deviendra encore plus importante au chapitre suivant, lorsque le modèle servira à prédire.
+:::
+
+## Quiz
+
+1. Les résidus d'un modèle forment un U. Le modèle est probablement :
+   a) sous-ajusté; b) surajusté.
+2. Un $R^2$ de validation négatif signifie que le modèle :
+   a) a une erreur de calcul; b) prédit les observations de validation moins bien que la moyenne d'entraînement.
+3. La validation croisée à 10 plis :
+   a) prédit chaque observation avec un modèle qui ne l'a pas vue; b) utilise 10 % des observations pour l'estimation.
+4. Le $R^2$ d'entraînement augmente du degré 2 au degré 5, mais le $R^2_{\text{VC}}$ diminue légèrement. On retient :
+   a) le degré 5; b) le degré 2, s'il ne laisse pas de structure dans les résidus.
+5. Avec $n = 160$ plutôt que $n = 20$, un modèle de degré 5 ajusté à une population quadratique :
+   a) généralise beaucoup mieux; b) généralise aussi mal.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **a.** Une forme systématique révèle une composante manquante.
+2. **b.**
+3. **a.** Chaque modèle est estimé sur 90 % des observations.
+4. **b.**
+5. **a.** Voir la @fig-surajust-sim.
+:::

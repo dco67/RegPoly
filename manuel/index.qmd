@@ -1,0 +1,75 @@
+# Avant-propos {#avant-propos .unnumbered}
+
+**Application** : [shiny.dcstats.org/RegPoly](https://shiny.dcstats.org/RegPoly/){target="_blank"}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+::: {.content-visible when-format="html"}
+![](images/cover.png){fig-align="center" width="70%" fig-alt="Couverture du manuel RegPoly, Daniel Coulombe"}
+:::
+
+La régression polynomiale permet de représenter des relations entre deux variables qui ne suivent pas adéquatement une droite. Son principe est simple : au terme linéaire en $X$ peuvent s'ajouter des termes comme $X^2$, $X^3$ ou des puissances d'ordre supérieur. Cette souplesse rend toutefois le choix du modèle plus délicat. Un modèle trop simple peut manquer une structure importante, tandis qu'un modèle inutilement complexe peut s'adapter à des particularités de l'échantillon qui se reproduiront mal dans de nouvelles données.
+
+Le présent manuel accompagne l'application **RegPoly**. Il ne vise pas à constituer un traité général de la régression, mais à fournir les éléments théoriques et interprétatifs nécessaires pour comprendre les phénomènes que l'application permet d'observer. La théorie y est donc développée davantage que dans l'interface, tout en demeurant étroitement liée aux manipulations proposées.
+
+::: {.callout-important title="Idée centrale"}
+RegPoly sépare trois niveaux qu'une analyse réelle confond : la **population** (une fonction vraie, connue parce qu'on la choisit), l'**échantillon** (des observations bruitées tirées de cette fonction) et le **modèle ajusté** (la tentative de retrouver la fonction à partir des seules observations). Toute la difficulté de la régression polynomiale tient dans l'écart entre le troisième et le premier niveau.
+:::
+
+Le parcours du manuel suit celui de l'application. Nous commencerons par définir une **relation de population**, caractérisée par son degré et ses coefficients. Nous verrons ensuite comment un **échantillon** est généré à partir de cette relation, avec une taille, une étendue de $X$ et une erreur aléatoire déterminées. Enfin, nous ajusterons à cet échantillon un **modèle polynomial** dont le degré peut être identique, inférieur ou supérieur à celui de la population.
+
+Cette démarche permettra d'examiner concrètement plusieurs questions : que se passe-t-il lorsqu'une droite est ajustée à une relation courbe? Que gagne-t-on réellement en ajoutant un terme polynomial? Un $R^2$ élevé suffit-il pour conclure que le modèle représente correctement la relation? Que révèlent les résidus? Comment distinguer l'ajustement aux données observées de la capacité de généralisation? Pourquoi les prédictions deviennent-elles particulièrement fragiles lorsqu'on extrapole au-delà des valeurs de $X$ observées?
+
+Une partie importante du manuel est consacrée à des **laboratoires guidés**. Des scénarios prédéfinis indiquent les paramètres à entrer dans RegPoly et les manipulations à effectuer pas à pas; l'application peut aussi les charger d'un clic. L'objectif n'est pas seulement d'obtenir un résultat, mais d'apprendre à observer ce qui change lorsqu'un seul élément du problème est modifié. La graine aléatoire permet de conserver le même échantillon lorsqu'il faut comparer plusieurs modèles, afin que les différences observées puissent être attribuées au modèle plutôt qu'à un nouveau tirage.
+
+RegPoly doit être utilisé comme un laboratoire : il est souvent plus instructif d'essayer volontairement un modèle inadéquat, d'en observer les conséquences, puis de le corriger, que de chercher immédiatement le modèle qui semble le meilleur.
+
+## Le fil rouge {.unnumbered}
+
+Un même scénario sert d'exemple tout au long des chapitres 1 à 5 : celui du laboratoire 2. La population est **quadratique**,
+
+$$
+f(X) = 0{,}4\,X + 0{,}6\,X^2,
+$$
+
+et l'échantillon compte `r FR$L$n` observations, avec $X$ uniforme sur $[-3 ; 3]$, une erreur relative de 0,30 (soit $\sigma = `r nbm(FR$sigma)`$) et la graine `r FR$L$graine`. Une droite ajustée à ces données obtient $R^2 = `r nbm(fr_cmp$R2[1])`$; une parabole, $R^2 = `r nbm(fr_cmp$R2[2])`$. Les chapitres suivants expliquent ce que signifient ces deux nombres, et pourquoi ils ne suffisent pas à choisir un modèle.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+En haut du panneau latéral, le menu **Charger un scénario du manuel** règle d'un clic tous les paramètres d'un laboratoire. Choisissez « Laboratoire 2 — une courbure ignorée » pour retrouver exactement les nombres du fil rouge.
+:::
+
+## Organisation du manuel {.unnumbered}
+
+| Chapitre | Contenu | Onglet ou panneau de RegPoly |
+|:--|:--|:--|
+| 1. De la régression linéaire à la régression polynomiale | Modèle, degré, coefficients, pente locale | Introduction |
+| 2. Construire la population et observer un échantillon | Fonction vraie, erreur, taille, étendue, graine | Panneaux 1 et 2 |
+| 3. Ajuster et comparer les modèles | $R^2$, $R^2$ ajusté, écart-type résiduel, $\Delta R^2$, $\Delta F$ | Application |
+| 4. Sous-ajustement, résidus et généralisation | Résidus, validation, validation croisée, parcimonie | Application, Choix du degré |
+| 5. Prédiction, incertitude et extrapolation | Valeur prédite, IC, IP, extrapolation | Prédiction |
+| 6. Laboratoires guidés | Sept scénarios et un défi, avec résultats de référence | Toute l'application |
+
+: Organisation du manuel {#tbl-plan}
+
+Un glossaire et une bibliographie complètent l'ensemble.
+
+## Comment lire chaque chapitre {.unnumbered}
+
+Chacun des chapitres 1 à 5 comprend :
+
+- des **objectifs d'apprentissage** et l'**idée centrale** du chapitre;
+- des figures et des tableaux calculés avec le moteur même de l'application (mêmes fonctions, mêmes graines);
+- des encadrés **🖥️ Dans l'application**, qui indiquent où trouver chaque notion dans l'interface;
+- un **laboratoire** court, dont les réponses sont repliées;
+- un encadré **À retenir** et un **quiz**.
+
+Le chapitre 6 rassemble les laboratoires longs. Chacun se termine par des **résultats de référence** repliés, qui permettent de vérifier ses relevés.
+
+## Conventions {.unnumbered}
+
+- $\beta_k$ désigne un coefficient de la population; $b_k$, son estimation dans l'échantillon.
+- Dans RegPoly, la constante de la population est nulle ($\beta_0 = 0$) : la fonction vraie est $f(X) = \beta_1X + \cdots + \beta_dX^d$.
+- Les nombres sont écrits avec la virgule décimale, comme dans l'application.
